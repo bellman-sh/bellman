@@ -163,7 +163,8 @@ function widestCall(ctx: DurableObjectState): () => number {
   return () => widest;
 }
 
-it("reads and purges more reports than one storage call takes, in calls of 128 keys at most", async () => {
+// 260 calls in sequence: under a full workerd run it can pass the default fifteen seconds, so it has its own budget.
+it("reads and purges more reports than one storage call takes, in calls of 128 keys at most", { timeout: 60_000 }, async () => {
   const store = new DurableObjectStore(env as never);
   const many = 130; // past 128, and a purge deletes three rows a report: 390 keys
   const ids: string[] = [];

@@ -2785,8 +2785,10 @@ export function describeStoreContract(
       });
 
       // Review Focus 5. The record holds the request, so no read of the log, bounded or
-      // not, has to find it: a thousand events later it is still waiting.
-      it("holds a request through more later events than any bounded read of the log would reach", async () => {
+      // not, has to find it: a thousand events later it is still waiting. 1,100 appends in
+      // sequence pass the default fifteen seconds under a full workerd run on CI (#604's CI,
+      // 9 Nov), so it has its own budget, as the 1,000-card placement case does.
+      it("holds a request through more later events than any bounded read of the log would reach", { timeout: 60_000 }, async () => {
         const s = kept();
         await store.createSession(s);
         const request = (await store.appendEvent(s.id, asked()))!;

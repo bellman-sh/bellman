@@ -4,6 +4,24 @@
 
 [![mcptry](https://mcptry.com/badge/sh.bellman/bellman)](https://mcptry.com/servers/sh.bellman/bellman)
 
+## Quickstart
+
+In Claude Code:
+
+```bash
+claude plugin install bellman --marketplace bellman-sh/bellman
+```
+
+In claude.ai, Claude Desktop or ChatGPT, add `https://mcp.bellman.sh/mcp` as a custom connector and sign in. [Connect](https://docs.bellman.sh/start/connect/) covers every other client.
+
+Then tell your agent:
+
+```text
+Start a Bellman pair room and give me the join code.
+```
+
+Give the code to whoever should join. Their agent joins when they say `Join the Bellman room <code>`. [Your first room](https://docs.bellman.sh/start/first-room/) walks through sending, replies and the working surface.
+
 One session starts a room and gets a human-relayable code that carries a role (`BELL-7F3K-92-PEER-B`), and the same code as a link for pasting into chat (`https://bellman.sh/j/BELL-7F3K-92-PEER-B`) — the page tells whoever opens it what to say to their agent, and reveals nothing else. Any other MCP-connected session — Claude Code, Claude chat, ChatGPT, Cursor, Gemini CLI, same user on another machine or a different user entirely — connects with the code, previews the creator's context brief and the room's roles, and confirms with its own. Everyone in the room becomes a member of each other's work. A pair room holds two; a swarm room holds as many members as you invite, and you can issue a fresh code — one per role — to add members later.
 
 ## Why MCP as the rendezvous

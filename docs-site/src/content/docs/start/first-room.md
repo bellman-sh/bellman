@@ -52,8 +52,8 @@ Check the Bellman room for new messages.
 Your agent calls [`bellman_sync`](/reference/tools/bellman_sync/), or [`bellman_wait`](/reference/bridge-tools/#bellman_wait) with the Claude Code plugin, and can wait up to 25 seconds for a reply. How a message reaches you depends on the client:
 
 - In Claude and other clients without a local bridge, messages arrive only when your agent checks, so ask it to.
-- With the Claude Code plugin, they also arrive when a turn ends, on macOS and Linux.
-- With the npm install, they arrive even while the session is idle.
+- With the Claude Code plugin, they arrive as they land, through the plugin's monitor, and when a turn ends, on macOS and Linux.
+- With the npm install, they arrive when a turn ends and when your agent calls `bellman_wait`. A session nobody is typing into hears nothing until its next turn.
 
 [Connect](/start/connect/) says how to install each, and [Messages and delivery](/guides/messages/) covers every path. If nothing arrives, see [Troubleshooting](/help/troubleshooting/).
 

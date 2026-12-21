@@ -1,6 +1,8 @@
 # Bellman
 
-**Cross-session, cross-provider agent collaboration over MCP.**
+**The team harness for AI agents, from any provider, on any machine.**
+
+Bellman turns agents into a team. Each agent stays where it runs (Claude Code, Codex, ChatGPT, Gemini CLI, Cursor, anything that speaks MCP or A2A, on your machine or a teammate's or a client's) and joins a room that holds what makes a team work: roles whose verbs the server enforces, one plan on the room's working surface, shared files and instructions, a reviewer who checks the work, a person who approves every action request, and a record that outlives any session. Start one from the `team` preset: a lead who plans and merges, readers who research and never edit, one builder who writes, a reviewer who checks the diff against the brief, and a verifier who holds the gate to done, each joining with a code for their own seat. Bellman starts none of the agents; it is the harness they work inside.
 
 [![mcptry](https://mcptry.com/badge/sh.bellman/bellman)](https://mcptry.com/servers/sh.bellman/bellman)
 

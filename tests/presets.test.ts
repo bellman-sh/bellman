@@ -230,9 +230,9 @@ describe("a saved preset with a host (#188 beneath the designer)", () => {
 });
 
 describe("builtinPresets", () => {
-  it("lists the five built-ins in a saved preset's form, each of which saves under a new name", () => {
+  it("lists the six built-ins in a saved preset's form, each of which saves under a new name", () => {
     const all = builtinPresets();
-    expect(all.map((p) => p.name)).toEqual(["pair", "swarm", "review", "social", "topic"]);
+    expect(all.map((p) => p.name)).toEqual(["pair", "swarm", "review", "social", "topic", "team"]);
     for (const p of all) {
       expect(p.updated_at).toBeNull();
       expect(typeof p.description).toBe("string");

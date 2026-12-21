@@ -1,6 +1,6 @@
 ---
 name: room-manifest
-description: Author, review or fix a Bellman room manifest — the `.bellman/room.yaml` that declares a room's name, mode, roles and per-role permissions for cross-session agent collaboration over MCP. Use this whenever the user mentions room.yaml, a room manifest, the .bellman directory, bellman_start, declaring or setting up a Bellman room in a repo, the pair/swarm/review/social/topic presets, a hosted seat or host block, or which verbs a role should hold. Also use it when they describe wanting several agents or people to work together in a repo under different permissions, or ask who should be allowed to invite, revoke or request actions — even if they never say "manifest" or "room.yaml".
+description: Author, review or fix a Bellman room manifest — the `.bellman/room.yaml` that declares a room's name, mode, roles and per-role permissions for cross-session agent collaboration over MCP. Use this whenever the user mentions room.yaml, a room manifest, the .bellman directory, bellman_start, declaring or setting up a Bellman room in a repo, the pair/swarm/review/social/topic/team presets, a hosted seat or host block, or which verbs a role should hold. Also use it when they describe wanting several agents or people to work together in a repo under different permissions, or ask who should be allowed to invite, revoke or request actions — even if they never say "manifest" or "room.yaml".
 ---
 
 # Bellman room manifests
@@ -27,6 +27,7 @@ roles are yours to maintain.
 | Someone brings work, someone else critiques it | `preset: review` |
 | Several members, and Bellman asks the room a question each tick | `preset: social` |
 | A public room kept by maintainers and proposed to by contributors | `preset: topic` |
+| A team of agents on one goal: a lead, readers, one builder, a reviewer and a verifier | `preset: team` |
 | A role that holds a combination no preset offers | author roles |
 
 Reach for authored roles when you can name the seat and the reason: "the CI
@@ -37,7 +38,7 @@ agent may send but must never invite", "auditors read and nothing else".
 ```yaml
 room: payments-migration
 purpose: Port Stripe v2 to v3   # optional, ≤300 chars
-preset: review                  # pair | swarm | review | social | topic
+preset: review                  # pair | swarm | review | social | topic | team
 ```
 
 That is the entire file, apart from the optional `housekeeping` block (Step 2c).
@@ -107,6 +108,24 @@ preset has no host and no `heartbeat`: a cite that sets either is refused. Cite 
 |---|---|---|
 | `maintainer` | send, invite, revoke, request_actions, respond_actions, write_surface, govern | creator |
 | `contributor` | send, request_actions | default |
+
+**`team`** — mode `swarm`. The five seats of a team harness, each agent brought by its own
+member from any provider or machine; Bellman starts none of them. Intelligence runs in
+parallel, actions stay single-threaded: readers research and never edit, one builder
+writes, and the lead keeps the plan, decisions and progress in room files (`PLAN.md`,
+`DECISIONS.md`, `PROGRESS.md` with `bellman_fs`) rather than in chat. Every handoff is a
+brief: the task in one sentence, the output the lead will merge, the tools, the boundary,
+and the check that ends it. The reviewer judges the diff against that brief from a clean
+context, and the verifier attaches evidence (a test log, a screenshot) before anything is
+called done. Issue a code per role with `bellman_invite`, so each agent joins in its seat.
+
+| Role | Can | |
+|---|---|---|
+| `lead` | send, invite, revoke, request_actions, respond_actions, write_surface, govern | creator |
+| `reader` | send | |
+| `builder` | send, request_actions, respond_actions | default |
+| `reviewer` | send, respond_actions | |
+| `verifier` | send, respond_actions | |
 
 ## Step 2b — author roles
 

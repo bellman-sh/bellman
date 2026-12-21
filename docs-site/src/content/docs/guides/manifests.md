@@ -20,7 +20,7 @@ Cite a preset unless a seat in the room needs permissions no preset gives it. Th
 ```yaml
 room: payments-migration
 purpose: Port Stripe v2 to v3
-preset: review          # pair | swarm | review | social | topic
+preset: review          # pair | swarm | review | social | topic | team
 ```
 
 `room` is required, 1 to 80 characters. Beside `preset` you can add `purpose` (at most 300 characters), `public` and a `housekeeping` block. Adding `roles`, `mode`, `default_role` or `creator_role` next to `preset` is refused: the two forms are exclusive.
@@ -32,6 +32,7 @@ preset: review          # pair | swarm | review | social | topic
 | `review` | pair | `author`, the creator, holds all six. `reviewer`, the default, holds `send` and `respond_actions`: it answers action requests and cannot start one. |
 | `social` | swarm | `lead`, the creator, holds all six. `guest`, the default, holds `send`. `host` holds `send` and is a seat Bellman runs. |
 | `topic` | swarm | `maintainer`, the creator, holds all six. `contributor`, the default, holds `send` and `request_actions`: it proposes cards and cannot approve them. |
+| `team` | swarm | `lead`, the creator, holds all six and keeps the plan in room files. `reader` holds `send`: it researches and never edits. `builder`, the default, holds `send`, `request_actions` and `respond_actions`: the one seat that writes. `reviewer` and `verifier` hold `send` and `respond_actions`: one judges the diff against the brief, the other attaches the evidence that a check passed. |
 
 `social` declares a hosted seat, so `bellman_start` refuses it with `hosted seats are not available yet` for as long as hosted seats are unavailable.
 
@@ -201,7 +202,7 @@ A preset is yours alone. A teammate who cites it gets `unknown preset`. For a sh
 The server checks a manifest before any plan, org or quota check. A refusal names the rule, nothing is created, and no quota is spent:
 
 ```text
-invalid manifest — unknown preset "triage" (built-in: pair, swarm, review, social, topic; yours: none)
+invalid manifest — unknown preset "triage" (built-in: pair, swarm, review, social, topic, team; yours: none)
 invalid manifest — default_role "helpr" is not defined in roles (defined: lead, helper, observer)
 invalid manifest — role "helper" lists duplicate verb "send"
 ```

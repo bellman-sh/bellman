@@ -111,7 +111,7 @@ describe("bellman_start citing a saved preset", () => {
     await h.store.putPreset("u_jesse", saved("beta"), 20);
     const out = await start("gamma");
     expect(out.isError).toBe(true);
-    expect(out.text).toContain('invalid manifest — unknown preset "gamma" (built-in: pair, swarm, review, social, topic; yours: alpha, beta)');
+    expect(out.text).toContain('invalid manifest — unknown preset "gamma" (built-in: pair, swarm, review, social, topic, team; yours: alpha, beta)');
   });
 
   it("does not let one person cite another's preset", async () => {
@@ -144,8 +144,8 @@ describe("bellman_start citing a saved preset", () => {
   it("lists topic among the presets it may cite, and among those that make swarm rooms", async () => {
     const { tools } = await jesse.listTools();
     const doc = tools.find((t) => t.name === "bellman_start")!.description!;
-    expect(doc).toContain('preset: "pair" | "swarm" | "review" | "social" | "topic"');
-    expect(doc).toContain("swarm, social and topic make swarm rooms.");
+    expect(doc).toContain('preset: "pair" | "swarm" | "review" | "social" | "topic" | "team"');
+    expect(doc).toContain("swarm, social, topic and team make swarm rooms.");
   });
 
   // Topic rooms spec, D6 and R4: a topic room opens as a page; every other preset as its canvas.

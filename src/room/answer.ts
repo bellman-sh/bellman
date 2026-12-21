@@ -12,7 +12,7 @@ import type { BlobStore } from "../files/blobs.js";
 import type { SurfaceWrite } from "../surface/surface.js";
 import { readProposal } from "../surface/proposal.js";
 import { isTopicRoom } from "./manifest.js";
-import { denyVerb } from "./roles.js";
+import { denySurfaceWrite, denyVerb } from "./roles.js";
 import { MAX_PAYLOAD_CHARS, MAX_PAYLOAD_DEPTH, PayloadTooDeepError, assertPayloadDepth } from "./payload.js";
 import { FROZEN, activeMembers, admitSend, audit, refuse, resolveSurfaceWrite, succeed, surfaceAuditDetail, type RoomResult } from "./rooms.js";
 
@@ -148,7 +148,7 @@ export async function answerAction(
   let approval: ProposalApproval | undefined;
   if (proposal !== null) {
     let write: SurfaceWrite | null = null;
-    if (!retrying && denyVerb(session, me, "write_surface") === null) {
+    if (!retrying && denyVerb(session, me, "write_surface") === null && denySurfaceWrite(session, me) === null) {
       const resolved = await resolveSurfaceWrite(s, blobs, session.id, proposal.item);
       if (!resolved.ok) return resolved;
       write = resolved.value.write;

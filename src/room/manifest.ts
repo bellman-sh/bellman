@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MAX_DECISION_TTL_MS, MIN_DECISION_TTL_MS } from "./decision.js";
 import type { DecideConfig, DecisionKind, DecisionRuleName, HostConfig, HostModelName, PresetName, RoleDef, RoomManifest, SavedPreset, Verb } from "../types.js";
 import type { StoredSession } from "../storage/stored-session.js";
+import { MAX_PATH_CHARS, namespaceOf, normalizePath } from "../files/fs-path.js";
 
 /**
  * The verbs a room role can be declared to hold. The set is closed so that every verb a joiner's human
@@ -30,6 +31,9 @@ export const VERBS = [
 /** The kinds a `decide` block and a role's `veto` may name (ADR 0040, decision 10). See DecisionKind. */
 export const DECISION_KINDS = ["surface_proposal"] as const satisfies readonly DecisionKind[];
 export const DECISION_RULES = ["single", "majority", "supermajority", "unanimous"] as const satisfies readonly DecisionRuleName[];
+
+/** How many paths one role's `writes` may name (ADR 0050). */
+export const MAX_ROLE_WRITES = 16;
 
 export const PRESET_NAMES = ["pair", "swarm", "review", "social", "topic", "team"] as const satisfies readonly PresetName[];
 export const HOST_MODEL_NAMES = ["haiku", "sonnet", "opus"] as const satisfies readonly HostModelName[];
@@ -263,6 +267,8 @@ const RoleDefShape = z.strictObject({
   // spec D1). Bounded like a description; refused below on a seat that does not report.
   report: z.string().max(300).nullish(),
   veto: z.array(z.enum(DECISION_KINDS)).max(DECISION_KINDS.length).nullish(),
+  // The room-file paths this seat may write (ADR 0050), narrowing write_surface. Checked in resolveManifest.
+  writes: z.array(z.string().max(MAX_PATH_CHARS)).min(1).max(MAX_ROLE_WRITES).nullish(),
 });
 
 /**
@@ -431,11 +437,11 @@ export type PresetInput = z.input<typeof PresetShape>;
 type PresetBody =
   Omit<RoomManifest, "room" | "purpose" | "preset" | "heartbeatOnMs" | "housekeeping"> & { heartbeatOnMs?: number };
 
-function role(can: Verb[], description: string): RoleDef {
+function role(can: Verb[], description: string, writes?: string[]): RoleDef {
   // No preset expects a report (D3). Turning this on for shipped presets would
   // tick every room anyone already runs and name members silent who were never
   // asked for anything.
-  return { can, description, reports: false, report: null };
+  return { can, description, reports: false, report: null, ...(writes ? { writes } : {}) };
 }
 
 /**
@@ -534,16 +540,18 @@ const PRESETS: Record<PresetName, PresetBody> = {
       ),
       reader: role(["send"], "Researches one slice and reports. Never edits."),
       builder: role(
-        ["send", "request_actions", "respond_actions"],
-        "The only writer: one area, one branch. Reports progress and results.",
+        ["send", "request_actions", "respond_actions", "write_surface"],
+        "The only writer: one area, one branch. Reports progress and results. Writes /PROGRESS.md and /work/.",
+        ["/PROGRESS.md", "/work"],
       ),
       reviewer: role(
         ["send", "respond_actions"],
         "Judges the diff against the brief from a clean context. Does not initiate action requests.",
       ),
       verifier: role(
-        ["send", "respond_actions"],
-        "Runs the checks and attaches the evidence. Nothing is done until a check passes.",
+        ["send", "respond_actions", "write_surface"],
+        "Runs the checks and files the evidence under /evidence/. Nothing is done until a check passes.",
+        ["/evidence"],
       ),
     },
     defaultRole: "builder",
@@ -579,7 +587,7 @@ export function builtinPresets(): SavedPreset[] {
       // No built-in sets housekeeping, `social` included (D5), and PresetBody cannot say it does.
       housekeeping: null,
       roles: Object.fromEntries(Object.entries(body.roles).map(([key, def]) => [
-        key, { can: [...def.can], description: def.description, heartbeat_on: def.report ?? def.reports },
+        key, { can: [...def.can], description: def.description, heartbeat_on: def.report ?? def.reports, ...(def.writes ? { writes: [...def.writes] } : {}) },
       ])),
       default_role: body.defaultRole,
       creator_role: body.creatorRole,
@@ -700,6 +708,7 @@ export function resolveManifest(input: unknown): RoomManifest {
     }
     roles[key] = { can: [...def.can], description: def.description ?? null, reports: onBeat.reports, report: onBeat.report };
     if (def.veto?.length) roles[key].veto = [...def.veto];
+    if (def.writes != null) roles[key].writes = roleWrites(key, def.can, def.writes);
   }
 
   const host: HostConfig | null = v.host == null ? null : {
@@ -937,3 +946,24 @@ export const ROOM_MEMBER_CEILING = 5000;
  */
 export const capacityOf = (manifest: RoomManifest): number =>
   manifest.mode === "pair" ? 2 : ROOM_MEMBER_CEILING;
+
+/**
+ * A role's `writes` as stored (ADR 0050): each path normalized, deduplicated, and refused when it is not a room-file
+ * path or the role lacks `write_surface`, the verb it narrows. `/` is refused: it narrows nothing.
+ */
+export function roleWrites(key: string, can: readonly Verb[], raw: readonly string[]): string[] {
+  if (!can.includes("write_surface")) {
+    throw new ManifestError(`role "${key}" sets writes but does not hold the verb "write_surface" (it holds: ${can.join(", ") || "none"})`);
+  }
+  const out: string[] = [];
+  for (const entry of raw) {
+    const norm = normalizePath(entry);
+    if (!norm.ok) throw new ManifestError(`role "${key}" writes "${entry}": ${norm.reason}`);
+    if (norm.path === "/") throw new ManifestError(`role "${key}" writes "/": that is every room file; leave writes out instead`);
+    if (namespaceOf(norm.path).ns !== "room") {
+      throw new ManifestError(`role "${key}" writes "${norm.path}": writes names room files, not /members/, /.bellman/ or /apps/`);
+    }
+    if (!out.includes(norm.path)) out.push(norm.path);
+  }
+  return out;
+}

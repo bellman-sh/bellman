@@ -2484,7 +2484,7 @@ treat these as plus or minus ten percent:
 
 | | Tokens | When |
 |---|---|---|
-| Tool definitions | **~11,642** | every request, whether or not you are in a room |
+| Tool definitions | **~11,721** | every request, whether or not you are in a room |
 | Creating a room | ~430 | once |
 | Joining a room | ~1,640 | once — `connect` 746 plus `confirm` 893, each plus the room's instructions when set (#414: at most 8 KiB, about 2,100); the `confirm` reply itself is at most 24,000 characters (ADR 0047 decision 9) |
 | Receiving a message | ~220 | each |
@@ -2519,6 +2519,7 @@ decision recorded here, not a side effect of a merge.
 | Seat names: `bellman_send`'s `to`, `name` on seats and on each event's `from` | +111 | 11,732 | ADR 0048 |
 | MCP SDK 2.x: no tool carries v1's `execution: {"taskSupport": "forbidden"}` (tasks left the core, SEP-2663); `$schema` names JSON Schema 2020-12 | −96 | 11,636 | (#571) |
 | `team` preset: the team harness's built-in (`bellman_start`) | +6 | 11,642 | (team harness) |
+| A role's `writes` (`bellman_start`, `bellman_fs`) | +79 | 11,721 | (ADR 0050) |
 | **Ceiling** | +1,500 | **11,840** | #416 |
 
 Each row is main measured at its merge against main at the merge before. A row is the PR that changed the

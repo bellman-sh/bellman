@@ -31,7 +31,7 @@ test programs import these.
   (`HOST_MEMBER_ID`, `HOST_USER_ID`, `isHostMember`).
 - Manifests and roles: `[src/room/manifest.ts:resolveManifest]` (cited presets `pair`, `swarm`, `review`, `social`,
   `topic`, or an authored manifest; throws `ManifestError`), `VERBS`, `[src/room/presets.ts:checkPreset]`,
-  `[src/room/roles.ts:denyVerb]`, `verbsOfRole`, `mustReport`.
+  `[src/room/roles.ts:denyVerb]`, `verbsOfRole`, `mustReport`; `denyFsPath`, `denySurfaceWrite`, `writesOfRole` for a role's `writes` (ADR 0050).
 - Names and codes: `[src/room/codes.ts:renderJoinCode]` (`BELL-XXXX-XX-ROLE`), `generateSessionId` (`qs_`),
   `generateConnectToken` (`qct_`), `publicRoomUrl`; `[src/room/handles.ts:checkHandle]`;
   `[src/room/public-names.ts:claimName]`, `holdsName`; `[src/room/member-names.ts:publicNames]` (`member N`, `host`); `[src/room/member-names.ts:seatName]` (`<role>-<seq>`),

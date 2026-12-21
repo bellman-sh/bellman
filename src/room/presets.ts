@@ -3,7 +3,7 @@
  * preset as the manifest bellman_start resolves. Runtime-free, like
  * manifest.ts, so the routes, the tool and both test programs import it.
  */
-import { ManifestError, PRESET_NAMES, PresetNameShape, PresetShape, describeIssue, resolveManifest, roleBeat, roomBeat } from "./manifest.js";
+import { ManifestError, PRESET_NAMES, roleWrites, PresetNameShape, PresetShape, describeIssue, resolveManifest, roleBeat, roomBeat } from "./manifest.js";
 import type { HousekeepingInput } from "./manifest.js";
 import type { SavedPreset, Verb } from "../types.js";
 
@@ -114,6 +114,7 @@ export function checkPreset(name: string, body: unknown, now: number): PresetChe
     const onBeat = roleBeat(key, def);
     roles[key] = { can: [...def.can], description: def.description ?? null, heartbeat_on: onBeat.report ?? onBeat.reports };
     if (def.veto?.length) roles[key].veto = [...def.veto];
+    if (def.writes != null) roles[key].writes = roleWrites(key, def.can, def.writes);
   }
   const preset: SavedPreset = {
     name,

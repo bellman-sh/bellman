@@ -32,7 +32,7 @@ preset: review          # pair | swarm | review | social | topic | team
 | `review` | pair | `author`, the creator, holds all six. `reviewer`, the default, holds `send` and `respond_actions`: it answers action requests and cannot start one. |
 | `social` | swarm | `lead`, the creator, holds all six. `guest`, the default, holds `send`. `host` holds `send` and is a seat Bellman runs. |
 | `topic` | swarm | `maintainer`, the creator, holds all six. `contributor`, the default, holds `send` and `request_actions`: it proposes cards and cannot approve them. |
-| `team` | swarm | `lead`, the creator, holds all six and keeps the plan in room files. `reader` holds `send`: it researches and never edits. `builder`, the default, holds `send`, `request_actions` and `respond_actions`: the one seat that writes. `reviewer` and `verifier` hold `send` and `respond_actions`: one judges the diff against the brief, the other attaches the evidence that a check passed. |
+| `team` | swarm | `lead`, the creator, holds all six and keeps the plan in room files. `reader` holds `send`: it researches and never edits. `builder`, the default, holds `send`, `request_actions`, `respond_actions` and `write_surface`, and writes only `/PROGRESS.md` and `/work/`. `reviewer` holds `send` and `respond_actions`: it judges the diff against the brief. `verifier` holds `send`, `respond_actions` and `write_surface`, and writes only `/evidence/`. |
 
 `social` declares a hosted seat, so `bellman_start` refuses it with `hosted seats are not available yet` for as long as hosted seats are unavailable.
 
@@ -63,6 +63,23 @@ creator_role: lead
 `mode` is `pair` or `swarm`. A pair room is two seats on every plan, and a swarm room takes members up to 5,000 but needs a paid plan to start. A room declares 1 to 16 roles. A role name starts with a lowercase letter and holds up to 31 lowercase letters, digits and `_`. Each role's `can` is any subset of the verbs, `[]` included, with none repeated, and it may carry a `description` of at most 300 characters.
 
 `creator_role` is the seat whoever runs `bellman_start` takes. `default_role` is the seat the join code `bellman_start` returns grants, so it is what an unknown joiner becomes. Both must name a role in `roles`. Give `default_role` the least authority anyone needs, and issue a stronger role on purpose with [`bellman_invite`](/reference/tools/bellman_invite/). A `default_role` that can `invite` lets anyone holding the code widen the room.
+
+## Write paths
+
+A role's `writes` names the room-file paths its seat may write, one writer per area. It needs `write_surface` and narrows it: the seat writes room files at or under those paths with `bellman_fs`, and writes no surface item. A role without `writes` writes every room file and the surface.
+
+```yaml
+room: rate-limiting
+mode: swarm
+roles:
+  lead:    { can: [send, invite, revoke, write_surface] }
+  builder: { can: [send, write_surface], writes: [/work, /PROGRESS.md] }
+  reader:  { can: [send] }
+default_role: builder
+creator_role: lead
+```
+
+The server refuses `writes` without `write_surface`, `/`, a path under `/members/`, `/.bellman/` or `/apps/`, and more than 16 paths. A joiner sees each role's paths before accepting a seat.
 
 ## The verbs
 

@@ -772,6 +772,12 @@ export interface RoleDef {
    * decision. Present only on a role that names one, so a manifest without consensus is the shape it always was.
    */
   veto?: DecisionKind[];
+  /**
+   * The room-file paths a seat in this role may write (ADR 0050), normalized, each covering itself and everything
+   * under it. Present only on a role that names some, and only beside `write_surface`, which it narrows: such a seat
+   * writes room files under these paths and no surface item. Absent, `write_surface` reaches every room file.
+   */
+  writes?: string[];
 }
 
 export interface RoomManifest {
@@ -841,7 +847,7 @@ export interface SavedPreset {
    */
   housekeeping?: Partial<Record<"quiet_after" | "answer_within" | "idle_after" | "repeat_after", string>> | null;
   /** Each role's place on the heartbeat (vocabulary spec D6): false, true, or what it reports. */
-  roles: Record<string, { can: Verb[]; description: string | null; heartbeat_on: boolean | string; veto?: DecisionKind[] }>;
+  roles: Record<string, { can: Verb[]; description: string | null; heartbeat_on: boolean | string; veto?: DecisionKind[]; writes?: string[] }>;
   default_role: string;
   creator_role: string;
   /**

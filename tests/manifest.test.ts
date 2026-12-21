@@ -133,9 +133,9 @@ describe("presets", () => {
     team: {
       lead: ["send", "invite", "revoke", "request_actions", "respond_actions", "write_surface", "govern"],
       reader: ["send"],
-      builder: ["send", "request_actions", "respond_actions"],
+      builder: ["send", "request_actions", "respond_actions", "write_surface"],
       reviewer: ["send", "respond_actions"],
-      verifier: ["send", "respond_actions"],
+      verifier: ["send", "respond_actions", "write_surface"],
     },
   };
   it.each(PRESET_NAMES)("%s holds the verbs the design's table gives it, and no other roles", (name) => {

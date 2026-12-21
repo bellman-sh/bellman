@@ -115,6 +115,7 @@ export function checkPreset(name: string, body: unknown, now: number): PresetChe
     roles[key] = { can: [...def.can], description: def.description ?? null, heartbeat_on: onBeat.report ?? onBeat.reports };
     if (def.veto?.length) roles[key].veto = [...def.veto];
     if (def.writes != null) roles[key].writes = roleWrites(key, def.can, def.writes);
+    if (def.seats != null) roles[key].seats = def.seats;
   }
   const preset: SavedPreset = {
     name,

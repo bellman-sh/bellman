@@ -27,7 +27,7 @@ test programs import these.
 - `[src/room/attention.ts:ATTENTION]` every `EventType` as `interrupt` or `ambient`; `[src/room/presence.ts:presenceOf]`
   (`present | stale | departed`, `STALE_AFTER_MS` = 10 min).
 - Members: `[src/room/members.ts]` the roster rules both stores apply (`isActiveMember`, `lastSeen`, `seatInOrder`,
-  `seatVictims`, `markRemoved`, `creditReport`, `noteAppend`, `clearSilence`, `asked`) and the hosted seat's ids
+  `seatVictims`, `roleFull` (a role's seat cap, ADR 0051), `markRemoved`, `creditReport`, `noteAppend`, `clearSilence`, `asked`) and the hosted seat's ids
   (`HOST_MEMBER_ID`, `HOST_USER_ID`, `isHostMember`).
 - Manifests and roles: `[src/room/manifest.ts:resolveManifest]` (cited presets `pair`, `swarm`, `review`, `social`,
   `topic`, or an authored manifest; throws `ManifestError`), `VERBS`, `[src/room/presets.ts:checkPreset]`,

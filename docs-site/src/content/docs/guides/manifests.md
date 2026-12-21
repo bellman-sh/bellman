@@ -32,7 +32,7 @@ preset: review          # pair | swarm | review | social | topic | team
 | `review` | pair | `author`, the creator, holds all six. `reviewer`, the default, holds `send` and `respond_actions`: it answers action requests and cannot start one. |
 | `social` | swarm | `lead`, the creator, holds all six. `guest`, the default, holds `send`. `host` holds `send` and is a seat Bellman runs. |
 | `topic` | swarm | `maintainer`, the creator, holds all six. `contributor`, the default, holds `send` and `request_actions`: it proposes cards and cannot approve them. |
-| `team` | swarm | `lead`, the creator, holds all six and keeps the plan in room files. `reader` holds `send`: it researches and never edits. `builder`, the default, holds `send`, `request_actions`, `respond_actions` and `write_surface`, and writes only `/PROGRESS.md` and `/work/`. `reviewer` holds `send` and `respond_actions`: it judges the diff against the brief. `verifier` holds `send`, `respond_actions` and `write_surface`, and writes only `/evidence/`. |
+| `team` | swarm | `lead`, the creator, holds all six, keeps the plan in room files, and holds one seat. `reader` holds `send`: it researches and never edits. `builder`, the default, holds `send`, `request_actions`, `respond_actions` and `write_surface`, writes only `/PROGRESS.md` and `/work/`, and holds one seat. `reviewer` holds `send` and `respond_actions`: it judges the diff against the brief. `verifier` holds `send`, `respond_actions` and `write_surface`, and writes only `/evidence/`. |
 
 `social` declares a hosted seat, so `bellman_start` refuses it with `hosted seats are not available yet` for as long as hosted seats are unavailable.
 
@@ -80,6 +80,20 @@ creator_role: lead
 ```
 
 The server refuses `writes` without `write_surface`, `/`, a path under `/members/`, `/.bellman/` or `/apps/`, and more than 16 paths. A joiner sees each role's paths before accepting a seat.
+
+## Seat caps
+
+`seats: n` on a role caps how many members hold it at once, from 1 to the room's ceiling. A join past the cap is refused `role_full`, whatever room is left; a seat frees when its member leaves or is evicted. A joiner sees each capped role's `seats` before accepting a seat.
+
+```yaml
+room: rate-limiting
+mode: swarm
+roles:
+  lead:    { can: [send, invite, revoke, write_surface], seats: 1 }
+  builder: { can: [send, write_surface], writes: [/work], seats: 1 }
+default_role: builder
+creator_role: lead
+```
 
 ## The verbs
 

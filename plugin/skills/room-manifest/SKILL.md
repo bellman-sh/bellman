@@ -121,9 +121,9 @@ called done. Issue a code per role with `bellman_invite`, so each agent joins in
 
 | Role | Can | |
 |---|---|---|
-| `lead` | send, invite, revoke, request_actions, respond_actions, write_surface, govern | creator |
+| `lead` | send, invite, revoke, request_actions, respond_actions, write_surface, govern | creator; one seat |
 | `reader` | send | |
-| `builder` | send, request_actions, respond_actions, write_surface | default; writes `/PROGRESS.md` and `/work/` only |
+| `builder` | send, request_actions, respond_actions, write_surface | default; one seat; writes `/PROGRESS.md` and `/work/` only |
 | `reviewer` | send, respond_actions | |
 | `verifier` | send, respond_actions, write_surface | writes `/evidence/` only |
 
@@ -352,6 +352,25 @@ A seat whose role has `writes` writes room files under those paths with `bellman
 writes no surface item; a role without it writes every room file and the surface as before.
 The server refuses `writes` without `write_surface`, `/`, and paths under `/members/`,
 `/.bellman/` or `/apps/`. A joiner sees each role's paths before accepting a seat.
+
+## Step 2f — cap a role's seats (optional)
+
+`seats: n` on a role caps how many members hold it at once. A join past the cap is
+refused `role_full`, whatever the room's own capacity; a seat frees when its member
+leaves or is evicted. Pair it with `writes` for one writer per area:
+
+```yaml
+room: rate-limiting
+mode: swarm
+roles:
+  lead:    { can: [send, invite, revoke, write_surface], seats: 1 }
+  builder: { can: [send, write_surface], writes: [/work], seats: 1 }
+  reader:  { can: [send] }
+default_role: builder
+creator_role: lead
+```
+
+A joiner sees each capped role's `seats` before accepting a seat.
 
 ## Step 3 — check it
 

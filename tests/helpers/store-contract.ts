@@ -615,6 +615,23 @@ export function describeStoreContract(
         expect(await store.departedMembers("qs_nowhere")).toEqual({ members: [], omitted: 0 });
       });
 
+      it("refuses a seat past its role's cap (ADR 0051), and seats one again once a holder leaves", async () => {
+        const manifest = resolveManifest({
+          room: "capped", mode: "swarm", default_role: "builder", creator_role: "lead",
+          roles: { lead: { can: ["send", "invite"] }, builder: { can: ["send"], seats: 1 } },
+        });
+        const s = swarmSession({ manifest, members: [member({ roomRole: "lead" })] });
+        await store.createSession(s);
+        expect((await store.seatMember(s.id, joiner("m_b1", { roomRole: "builder" }), 0, Date.now())).refused).toBeNull();
+        expect(await store.seatMember(s.id, joiner("m_b2", { roomRole: "builder" }), 0, Date.now()))
+          .toEqual({ refused: "role_full", reclaimed: [], codesCleared: false });
+        expect(await store.getMember(s.id, "m_b2")).toBeUndefined();
+        // Another role is not bound by it.
+        expect((await store.seatMember(s.id, joiner("m_l2", { roomRole: "lead" }), 0, Date.now())).refused).toBeNull();
+        await store.updateMember(s.id, "m_b1", { leftAt: Date.now() });
+        expect((await store.seatMember(s.id, joiner("m_b3", { roomRole: "builder" }), 0, Date.now())).refused).toBeNull();
+      });
+
       it("numbers labels for a public room in the order they first sat, once each, and never the hosted seat's", async () => {
         const m = hostedManifest();
         const s = session({ manifest: m, members: [member({ roomRole: "lead" }), hostMember(m, Date.now())] });

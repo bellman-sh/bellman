@@ -123,9 +123,9 @@ called done. Issue a code per role with `bellman_invite`, so each agent joins in
 |---|---|---|
 | `lead` | send, invite, revoke, request_actions, respond_actions, write_surface, govern | creator |
 | `reader` | send | |
-| `builder` | send, request_actions, respond_actions | default |
+| `builder` | send, request_actions, respond_actions, write_surface | default; writes `/PROGRESS.md` and `/work/` only |
 | `reviewer` | send, respond_actions | |
-| `verifier` | send, respond_actions | |
+| `verifier` | send, respond_actions, write_surface | writes `/evidence/` only |
 
 ## Step 2b — author roles
 
@@ -331,6 +331,27 @@ refuses a `decide` block no role can vote in or open, and `vote` on a public roo
 `default_role`, the seat a permanent code gives anyone with the link. `require: dash_session`
 is reserved for phase 2 and refused until then. A joiner sees the rules and the vetoes before
 accepting a seat, and like the rest of the manifest they never change once the room starts.
+
+## Step 2e — give a role its own files (optional)
+
+One writer per area: a role's `writes` names the room-file paths its seat may write, and
+narrows `write_surface`, which it needs. Each path covers itself and everything under it.
+
+```yaml
+room: rate-limiting
+mode: swarm
+roles:
+  lead:    { can: [send, invite, revoke, write_surface] }
+  builder: { can: [send, write_surface], writes: [/work, /PROGRESS.md] }
+  reader:  { can: [send] }
+default_role: builder
+creator_role: lead
+```
+
+A seat whose role has `writes` writes room files under those paths with `bellman_fs` and
+writes no surface item; a role without it writes every room file and the surface as before.
+The server refuses `writes` without `write_surface`, `/`, and paths under `/members/`,
+`/.bellman/` or `/apps/`. A joiner sees each role's paths before accepting a seat.
 
 ## Step 3 — check it
 

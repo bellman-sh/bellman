@@ -268,6 +268,10 @@ export function roomPreview(session: StoredSession, viewerRole: string | null, v
       { memberId: creator.memberId, label: creator.label },
       {
         room: m.room, purpose: m.purpose, descriptions, instructions,
+        // The room files each narrowed seat may write (ADR 0050): authored paths, so inside the envelope.
+        ...(Object.values(m.roles).some((d) => d.writes) ? {
+          writes: Object.fromEntries(Object.entries(m.roles).flatMap(([key, def]) => (def.writes ? [[key, def.writes]] : []))),
+        } : {}),
         ...(m.host !== null && isCreator(session, viewerUserId) ? { host_instructions: m.host.instructions } : {}),
       },
     ),

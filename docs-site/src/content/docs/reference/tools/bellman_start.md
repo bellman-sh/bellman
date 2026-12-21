@@ -14,7 +14,8 @@ A join code (e.g. BELL-7F3K-92-PEER-B) is human-relayable: any MCP client with B
 Args:  
   - manifest: the room's declaration. Cite a preset:  
     { room, purpose?, public?, preset: "pair" | "swarm" | "review" | "social" | "topic" | "team" | a preset saved at dash.bellman.sh/presets }, or author roles:  
-    { room, purpose?, public?, mode, roles: { &lt;role>: { can: [verbs] } }, default_role, creator_role }.  
+    { room, purpose?, public?, mode, roles: { &lt;role>: { can: [verbs], writes?: [room-file paths] } }, default_role, creator_role }.  
+    writes narrows write_surface: that seat writes only room files at or under those paths, and no surface items.  
     heartbeat: &lt;duration, 30s to 24h> sets the room's tick; a role's heartbeat_on: true puts that seat on it, heartbeat_on: "&lt;what to report>" adds an instruction. Top-level heartbeat_on and a role's reports/report are also accepted.  
     Verbs: send, invite, revoke, request_actions, respond_actions, write_surface, answer, vote, govern.  
     Verbs are enforced by the server: a call outside a seat's verbs is refused. Reading the room and leaving it are never gated.  

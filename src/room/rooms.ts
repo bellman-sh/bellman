@@ -21,7 +21,7 @@ import type { BanScope } from "../bans.js";
 import { MAX_REPORT_NOTE_CHARS, REPORTS_PER_DAY, REPORT_REASONS, type NewReport, type ReportMailer, type ReportTarget } from "../reports.js";
 import { questionTask } from "../outside.js";
 import { claimName } from "./public-names.js";
-import { denyVerb } from "./roles.js";
+import { denyFsPath, denySurfaceWrite, denyVerb } from "./roles.js";
 import { sendKeyFor, sendLimitFor } from "./send-limit.js";
 import { JOINED_SCAN, type BellmanStore, type EventBody, type RemovalRequest, type FsPage, type FsWrite } from "../storage/store.js";
 import { ROOM_MEMBER_CEILING, capacityOf, isPublic, isTopicRoom } from "./manifest.js";
@@ -1443,6 +1443,8 @@ export async function writeSurface(
   const gate = await gateSeat(store, actor, sessionId, memberId, "write_surface");
   if (!gate.ok) return gate;
   const session = gate.value;
+  const scoped = await surfaceScopeRefusal(store, session, memberId, actor);
+  if (scoped !== null) return scoped;
 
   // After the gate, so a seat without the verb is refused for it and reads nothing of the log.
   let restored: RestoredVersion | null = null;
@@ -1544,6 +1546,8 @@ export async function writeSurfaceBatch(
   const gate = await gateSeat(store, actor, sessionId, memberId, "write_surface");
   if (!gate.ok) return gate;
   const session = gate.value;
+  const scoped = await surfaceScopeRefusal(store, session, memberId, actor);
+  if (scoped !== null) return scoped;
 
   const known = idempotencyKey ? await store.idempotencyRecord(sessionId, memberId, idempotencyKey) : null;
   const resolved = await resolveSurfaceBatch(store, blobs, sessionId, payload, known === null);
@@ -2040,6 +2044,15 @@ export async function fileRoomReport(
   return succeed({ reportId: filed.report.id, folded: filed.outcome === "folded" });
 }
 
+/** A seat whose role's `writes` narrows `write_surface` to room files (ADR 0050) is refused surface items. */
+async function surfaceScopeRefusal(
+  store: BellmanStore, session: StoredSession, memberId: string, actor: Identity,
+): Promise<RoomResult<never> | null> {
+  const me = await findMember(store, session, memberId, actor);
+  const denial = me ? denySurfaceWrite(session, me) : null;
+  return denial === null ? null : refuse("forbidden", denial);
+}
+
 // ------------------------------------------------ room files (ADR 0046)
 
 /** What a file write asks for: the path as the caller wrote it, the op, and an optional idempotency key. */
@@ -2072,6 +2085,9 @@ export async function writeFs(
   const session = gate.value;
   const me = await findMember(store, session, memberId, actor);
   if (!me) return refuse("forbidden", "member_id is not yours or has left the session.");
+  // A role's `writes` (ADR 0050) bounds the room files its write_surface reaches. Memory is the seat's own.
+  const outside = ns.ns === "room" ? denyFsPath(session, me, norm.path) : null;
+  if (outside !== null) return refuse("forbidden", outside);
   const admitted = await admitSend(store, sessionId, me);
   if (!admitted.ok) return admitted;
 

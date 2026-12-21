@@ -66,3 +66,28 @@ export function denyVerb(session: StoredSession, me: Member, verb: Verb): string
   const holds = held.length > 0 ? held.join(", ") : "none";
   return `your role "${me.roomRole}" does not hold the verb "${verb}" (it holds: ${holds}).`;
 }
+
+/** The room-file paths a role may write (ADR 0050), or null when its `write_surface` is unnarrowed. Fails closed like `verbsOfRole`. */
+export function writesOfRole(manifest: RoomManifest, role: string): readonly string[] | null {
+  return Object.hasOwn(manifest.roles, role) ? manifest.roles[role]?.writes ?? null : [];
+}
+
+/**
+ * Whether this seat may write the room file at `path` (normalized, room namespace), beyond holding `write_surface`:
+ * null when it may, otherwise the sentence the tool hands back. A path is covered by an entry it equals or sits under.
+ */
+export function denyFsPath(session: StoredSession, me: Member, path: string): string | null {
+  const writes = writesOfRole(session.manifest, me.roomRole);
+  if (writes === null || writes.some((w) => path === w || path.startsWith(w + "/"))) return null;
+  return `your role "${me.roomRole}" writes only ${writes.length > 0 ? writes.join(", ") : "nothing"}; ${path} is outside them.`;
+}
+
+/**
+ * Whether this seat may write surface items: a role whose `writes` narrows `write_surface` (ADR 0050) writes room
+ * files only. Null when it may; the verb itself is `denyVerb`'s to check.
+ */
+export function denySurfaceWrite(session: StoredSession, me: Member): string | null {
+  const writes = writesOfRole(session.manifest, me.roomRole);
+  if (writes === null) return null;
+  return `your role "${me.roomRole}" writes room files under ${writes.join(", ")} and no surface items.`;
+}

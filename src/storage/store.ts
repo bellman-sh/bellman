@@ -270,7 +270,7 @@ export interface RemovalRequest {
  * learns that the room is full. Like every refusal it writes nothing.
  */
 export interface SeatOutcome {
-  refused: "not_found" | "closed" | "frozen" | "full" | "banned" | null;
+  refused: "not_found" | "closed" | "frozen" | "full" | "banned" | "role_full" | null;
   reclaimed: Member[];
   /** The seating filled the room and retired the temporary codes it held. False when it held none. */
   codesCleared: boolean;

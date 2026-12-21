@@ -269,6 +269,8 @@ const RoleDefShape = z.strictObject({
   veto: z.array(z.enum(DECISION_KINDS)).max(DECISION_KINDS.length).nullish(),
   // The room-file paths this seat may write (ADR 0050), narrowing write_surface. Checked in resolveManifest.
   writes: z.array(z.string().max(MAX_PATH_CHARS)).min(1).max(MAX_ROLE_WRITES).nullish(),
+  // How many members may hold this role at once (ADR 0051).
+  seats: z.number().int().min(1).refine((n) => n <= ROOM_MEMBER_CEILING, "seats is at most the room's ceiling").nullish(),
 });
 
 /**
@@ -437,11 +439,11 @@ export type PresetInput = z.input<typeof PresetShape>;
 type PresetBody =
   Omit<RoomManifest, "room" | "purpose" | "preset" | "heartbeatOnMs" | "housekeeping"> & { heartbeatOnMs?: number };
 
-function role(can: Verb[], description: string, writes?: string[]): RoleDef {
+function role(can: Verb[], description: string, writes?: string[], seats?: number): RoleDef {
   // No preset expects a report (D3). Turning this on for shipped presets would
   // tick every room anyone already runs and name members silent who were never
   // asked for anything.
-  return { can, description, reports: false, report: null, ...(writes ? { writes } : {}) };
+  return { can, description, reports: false, report: null, ...(writes ? { writes } : {}), ...(seats ? { seats } : {}) };
 }
 
 /**
@@ -537,12 +539,13 @@ const PRESETS: Record<PresetName, PresetBody> = {
       lead: role(
         ["send", "invite", "revoke", "request_actions", "respond_actions", "write_surface", "govern"],
         "Plans, splits the work into briefs, keeps the plan and decisions in room files, and merges.",
+        undefined, 1,
       ),
       reader: role(["send"], "Researches one slice and reports. Never edits."),
       builder: role(
         ["send", "request_actions", "respond_actions", "write_surface"],
         "The only writer: one area, one branch. Reports progress and results. Writes /PROGRESS.md and /work/.",
-        ["/PROGRESS.md", "/work"],
+        ["/PROGRESS.md", "/work"], 1,
       ),
       reviewer: role(
         ["send", "respond_actions"],
@@ -587,7 +590,7 @@ export function builtinPresets(): SavedPreset[] {
       // No built-in sets housekeeping, `social` included (D5), and PresetBody cannot say it does.
       housekeeping: null,
       roles: Object.fromEntries(Object.entries(body.roles).map(([key, def]) => [
-        key, { can: [...def.can], description: def.description, heartbeat_on: def.report ?? def.reports, ...(def.writes ? { writes: [...def.writes] } : {}) },
+        key, { can: [...def.can], description: def.description, heartbeat_on: def.report ?? def.reports, ...(def.writes ? { writes: [...def.writes] } : {}), ...(def.seats ? { seats: def.seats } : {}) },
       ])),
       default_role: body.defaultRole,
       creator_role: body.creatorRole,
@@ -709,6 +712,7 @@ export function resolveManifest(input: unknown): RoomManifest {
     roles[key] = { can: [...def.can], description: def.description ?? null, reports: onBeat.reports, report: onBeat.report };
     if (def.veto?.length) roles[key].veto = [...def.veto];
     if (def.writes != null) roles[key].writes = roleWrites(key, def.can, def.writes);
+    if (def.seats != null) roles[key].seats = def.seats;
   }
 
   const host: HostConfig | null = v.host == null ? null : {

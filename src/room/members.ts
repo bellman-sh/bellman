@@ -1,4 +1,4 @@
-import type { AgentInfo, Brief, Member, RoomCreator, Session, SessionEvent } from "../types.js";
+import type { AgentInfo, Brief, Member, RoomCreator, RoomManifest, Session, SessionEvent } from "../types.js";
 import type { StoredSession } from "../storage/stored-session.js";
 import { mustReport } from "./roles.js";
 import { partiesOf } from "../orgs/audit.js";
@@ -401,4 +401,16 @@ export function seatVictims(
     .sort((a, b) => lastSeen(a) - lastSeen(b))
     .slice(0, needed);
   return victims.length < needed ? null : victims;
+}
+
+/**
+ * Whether a role is at its seat cap (ADR 0051): as many active members hold it as its `seats` allows. A role without
+ * a cap is never full this way. Both stores ask this inside the seating, after the ban and before capacity, so two
+ * joins racing for the last seat of a role cannot both take it. A stale seat counts: the cap is a promise about who
+ * holds the role, and the room's own reclaim does not choose among one role's members.
+ */
+export function roleFull(members: readonly Member[], manifest: RoomManifest, role: string): boolean {
+  const cap = Object.hasOwn(manifest.roles, role) ? manifest.roles[role]?.seats : undefined;
+  if (cap === undefined) return false;
+  return members.filter((m) => isActiveMember(m) && m.roomRole === role).length >= cap;
 }

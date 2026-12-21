@@ -778,6 +778,11 @@ export interface RoleDef {
    * writes room files under these paths and no surface item. Absent, `write_surface` reaches every room file.
    */
   writes?: string[];
+  /**
+   * How many members may hold a seat in this role at once (ADR 0051). Present only on a role that sets one; a join
+   * that would pass it is refused `role_full`. Absent, only the room's own capacity bounds the role.
+   */
+  seats?: number;
 }
 
 export interface RoomManifest {
@@ -847,7 +852,7 @@ export interface SavedPreset {
    */
   housekeeping?: Partial<Record<"quiet_after" | "answer_within" | "idle_after" | "repeat_after", string>> | null;
   /** Each role's place on the heartbeat (vocabulary spec D6): false, true, or what it reports. */
-  roles: Record<string, { can: Verb[]; description: string | null; heartbeat_on: boolean | string; veto?: DecisionKind[]; writes?: string[] }>;
+  roles: Record<string, { can: Verb[]; description: string | null; heartbeat_on: boolean | string; veto?: DecisionKind[]; writes?: string[]; seats?: number }>;
   default_role: string;
   creator_role: string;
   /**

@@ -138,6 +138,10 @@ Errors: "connect token invalid or expired": re-run bellman_connect. "your org's 
         // Named, and before the message below: that one is what every refusal left unnamed
         // reads as, and a banned account is never told the room is full.
         if (seated.refused === "banned") return fail(BANNED);
+        if (seated.refused === "role_full") {
+          const cap = session.manifest.roles[roomRole]?.seats ?? 1;
+          return fail(`role_full: the role "${roomRole}" holds at most ${cap} member${cap === 1 ? "" : "s"} at once, and that many hold it. Ask the room for a code to another role, or wait for one to leave.`);
+        }
         return fail(`session filled while you were confirming. ${fullMessage(session.manifest)}`);
       }
 

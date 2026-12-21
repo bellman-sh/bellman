@@ -16,7 +16,7 @@ import { electorateOf, voteRefusal, withoutBook, applyVote, capacityOfVote, clos
 import { asRowWriter, batchEvent, carriedEvent, surfaceBatchPrint, surfaceFactsOf, surfacePrint, applySurfaceWrite, needsPlacement, withPlacement, type SurfaceWrite } from "../surface/surface.js";
 import { placeSurfaceBatch, placedEvent, placesAmongRows, windowUnderCut, FRAME_WRITE_PATH, isFrameWrite, placeSurfaceWrite, type Placed, type Window, type WindowPage } from "../surface/frames.js";
 import { ABANDONED_AFTER_MS, abandonedAt, connectedAmong, isAbandoned, stampSeen } from "../room/presence.js";
-import { HOST_MEMBER_ID, creatorOf, creditReport, departures, hostSeated, isActiveMember, isActivePerson, isRemovedMember, isReplyToHost, markRemoved, noteAppend, rosterParties, seatInOrder, seatVictims, clearSilence } from "../room/members.js";
+import { HOST_MEMBER_ID, creatorOf, creditReport, departures, hostSeated, isActiveMember, isActivePerson, isRemovedMember, isReplyToHost, markRemoved, noteAppend, rosterParties, roleFull, seatInOrder, seatVictims, clearSilence } from "../room/members.js";
 import { decideBlobCharge } from "../files/blobs.js";
 import { decideHostCharge, hostSentEntries, hostWakeIntent, type HostWake } from "../host.js";
 import { BRIEF_PREFIX, KEYS_PER_CALL, MEMBER_PREFIX, briefKey, getRows, labelKey, legacyRows, loadPresent, memberKey, memberRows, putRows, seatRows, seated, userOfKey, userPrefix, USER_PREFIX, type RowReader } from "../storage/member-rows.js";
@@ -1470,6 +1470,8 @@ export class SessionDO extends DurableObject<BellmanEnv> {
       if ((await txn.get<string>(banUserKey(member.userId))) !== undefined) {
         return { refused: "banned" as const, ...no };
       }
+      // A role at its seat cap (ADR 0051), before the room's capacity: no seat is reclaimed for a role that has none.
+      if (roleFull(s.members, s.manifest, member.roomRole)) return { refused: "role_full" as const, ...no };
 
       // The sockets as they are now, read here and not passed in. They are read
       // inside the transaction, and the one await in it is a storage read of the

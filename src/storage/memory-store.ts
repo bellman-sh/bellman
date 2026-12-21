@@ -32,7 +32,7 @@ import type { Suspension } from "../suspension.js";
 import { REPORT_RETENTION_MS, REPORT_WINDOW_MS, REPORTS_PER_DAY, reachesCreator, reportId, targetKey, withinWindow, type FiledReport, type NewReport, type Report } from "../reports.js";
 import { ABANDONED_AFTER_MS, abandonedAt, connectedAmong, isAbandoned, stampSeen } from "../room/presence.js";
 import { type AccountBanRequest, type AppendExtras, type ApprovalWrite, type BellmanStore, type BlobCharge, type ConfigWrite, type ConfigWriteResult, type DecisionClose, type DecisionOpen, type DepartedMembers, type EventBody, type EventWrite, type FsAppend, type FsPage, type FsWrite, type GrantDelete, type GrantWrite, type HomeAppend, type HostAppend, type HostInstructionsSet, type HostedSlot, type MemberPatch, type ProposalApproval, type PublicNameEntry, type PurgeSchedule, type RemovalOutcome, type RemovalRequest, type RoomCounts, type RoomFilter, type RoomIndexRow, type RoomSummary, type ScimCreate, type ScimUpdate, type SeatOutcome, type SetJoinCode, type SurfaceAppend, type SurfaceAuthor, type SurfaceBatchAppend, type SurfaceFacts, type VoteWrite, firstSignInFirst, roomIndexKey, roomIndexRow, roomSummaryOf } from "./store.js";
-import { HOST_MEMBER_ID, NO_SOCKETS, clearSilence, creatorOf, creditReport, departures, hostSeated, isActiveMember, isActivePerson, isReplyToHost, markRemoved, noteAppend, rosterParties, seatInOrder, seatVictims } from "../room/members.js";
+import { HOST_MEMBER_ID, NO_SOCKETS, clearSilence, creatorOf, creditReport, departures, hostSeated, isActiveMember, isActivePerson, isReplyToHost, markRemoved, noteAppend, rosterParties, roleFull, seatInOrder, seatVictims } from "../room/members.js";
 import { codeIsLive } from "../room/codes.js";
 import { sameEntry } from "../room/public-names.js";
 
@@ -374,6 +374,8 @@ export class MemoryStore implements BellmanStore {
     if (s.frozenAt !== null) return { refused: "frozen", reclaimed: [], codesCleared: false };
     // Before capacity is asked, so a banned account is never told the room is full.
     if (this.isBanned(sessionId, member.userId)) return { refused: "banned", reclaimed: [], codesCleared: false };
+    // A role at its seat cap (ADR 0051), before the room's capacity: no seat is reclaimed for a role that has none.
+    if (roleFull(s.members, s.manifest, member.roomRole)) return { refused: "role_full", reclaimed: [], codesCleared: false };
 
     const connected = connectedAmong(s.members, this.attachedTo(sessionId));
     const victims = seatVictims(s.members, capacityOf(s.manifest), staleBefore, connected);

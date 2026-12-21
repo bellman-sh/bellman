@@ -70,9 +70,9 @@ describe("the preset routes", () => {
     expect(res.headers.get("access-control-allow-origin")).toBe(PANEL);
   });
 
-  it("list the five built-ins expanded, and the caller's own presets and nobody else's", async () => {
+  it("list the six built-ins expanded, and the caller's own presets and nobody else's", async () => {
     let body = await bodyOf(await call(DEV_KEY.jesse, "/presets"));
-    expect((body.builtin as { name: string }[]).map((p) => p.name)).toEqual(["pair", "swarm", "review", "social", "topic"]);
+    expect((body.builtin as { name: string }[]).map((p) => p.name)).toEqual(["pair", "swarm", "review", "social", "topic", "team"]);
     expect(body.mine).toEqual([]);
     expect((await put(DEV_KEY.jesse, "my_review"))!.status).toBe(200);
     body = await bodyOf(await call(DEV_KEY.jesse, "/presets"));

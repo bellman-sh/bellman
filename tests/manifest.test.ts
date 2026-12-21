@@ -54,7 +54,7 @@ describe("presets", () => {
 
   it("names the valid presets when given an unknown one", () => {
     expect(() => resolveManifest({ room: "r", preset: "duo" } as never))
-      .toThrow(/pair, swarm, review, social, topic/);
+      .toThrow(/pair, swarm, review, social, topic, team/);
   });
 
   it("records preset as null when roles are authored", () => {
@@ -129,6 +129,13 @@ describe("presets", () => {
     topic: {
       maintainer: ["send", "invite", "revoke", "request_actions", "respond_actions", "write_surface", "govern"],
       contributor: ["send", "request_actions"],
+    },
+    team: {
+      lead: ["send", "invite", "revoke", "request_actions", "respond_actions", "write_surface", "govern"],
+      reader: ["send"],
+      builder: ["send", "request_actions", "respond_actions"],
+      reviewer: ["send", "respond_actions"],
+      verifier: ["send", "respond_actions"],
     },
   };
   it.each(PRESET_NAMES)("%s holds the verbs the design's table gives it, and no other roles", (name) => {

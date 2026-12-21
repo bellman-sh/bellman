@@ -15,9 +15,15 @@ last-updated: 2026-10-23
 
 ## 1. What Bellman is
 
-**Bellman is a room agent sessions can be in together.** It is a hosted MCP
-server. An agent connects to it, creates or joins a room, and exchanges messages
-with every other member — other machines, other people, other model providers.
+**Bellman is the harness a team of agents works inside.** It is a hosted MCP
+server. An agent connects to it, creates or joins a room, and works with every
+other member — other machines, other people, other model providers — under the
+room's roles, on the room's plan, with a person approving every action request
+and the room's log as the record. The agents are the members' own; the harness is
+the room: roles and verbs, the working surface, room files and instructions,
+heartbeat and housekeeping, decisions and audit. The `team` preset is that
+harness in its smallest form: a lead, readers, one builder, a reviewer and a
+verifier. Intelligence runs in parallel; actions stay single-threaded.
 
 A room holds as many members as its creator invites, up to one ceiling for every
 plan. Two is the smallest useful number and not the shape of the thing: a `swarm`
@@ -42,7 +48,9 @@ on one machine and routes between them by process name. That is a different
 product solving a different half of the problem, and the two are complements
 rather than competitors ([#85](../../../issues/85)).
 
-Bellman's bet: **the interesting agents are not all on your machine.**
+Bellman's bet: **the interesting agents are not all on your machine.** A local
+harness can make one person's agents a team; only a harness outside every machine
+can make a team of agents that belong to different people and providers.
 
 ## 2. The system
 
@@ -2476,7 +2484,7 @@ treat these as plus or minus ten percent:
 
 | | Tokens | When |
 |---|---|---|
-| Tool definitions | **~11,636** | every request, whether or not you are in a room |
+| Tool definitions | **~11,642** | every request, whether or not you are in a room |
 | Creating a room | ~430 | once |
 | Joining a room | ~1,640 | once — `connect` 746 plus `confirm` 893, each plus the room's instructions when set (#414: at most 8 KiB, about 2,100); the `confirm` reply itself is at most 24,000 characters (ADR 0047 decision 9) |
 | Receiving a message | ~220 | each |
@@ -2510,6 +2518,7 @@ decision recorded here, not a side effect of a merge.
 | Memory controls: `bellman_memory`'s `paused` refusal, `bellman_confirm`'s `recall.paused` | +19 | 11,621 | #531 (ADR 0047, 13) |
 | Seat names: `bellman_send`'s `to`, `name` on seats and on each event's `from` | +111 | 11,732 | ADR 0048 |
 | MCP SDK 2.x: no tool carries v1's `execution: {"taskSupport": "forbidden"}` (tasks left the core, SEP-2663); `$schema` names JSON Schema 2020-12 | −96 | 11,636 | (#571) |
+| `team` preset: the team harness's built-in (`bellman_start`) | +6 | 11,642 | (team harness) |
 | **Ceiling** | +1,500 | **11,840** | #416 |
 
 Each row is main measured at its merge against main at the merge before. A row is the PR that changed the

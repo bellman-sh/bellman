@@ -718,7 +718,7 @@ export interface DecideConfig {
   expiresMs: number | null;
 }
 
-export type PresetName = "pair" | "swarm" | "review" | "social" | "topic";
+export type PresetName = "pair" | "swarm" | "review" | "social" | "topic" | "team";
 
 /** The names a manifest may give `host.model`. The ids and weights live in src/host.ts. */
 export type HostModelName = "haiku" | "sonnet" | "opus";

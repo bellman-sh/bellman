@@ -31,7 +31,7 @@ export const VERBS = [
 export const DECISION_KINDS = ["surface_proposal"] as const satisfies readonly DecisionKind[];
 export const DECISION_RULES = ["single", "majority", "supermajority", "unanimous"] as const satisfies readonly DecisionRuleName[];
 
-export const PRESET_NAMES = ["pair", "swarm", "review", "social", "topic"] as const satisfies readonly PresetName[];
+export const PRESET_NAMES = ["pair", "swarm", "review", "social", "topic", "team"] as const satisfies readonly PresetName[];
 export const HOST_MODEL_NAMES = ["haiku", "sonnet", "opus"] as const satisfies readonly HostModelName[];
 
 /**
@@ -522,6 +522,34 @@ const PRESETS: Record<PresetName, PresetBody> = {
     creatorRole: "maintainer",
     host: null,
   },
+  // The five seats of a team harness: one lead who plans and merges, readers who research and never edit, one
+  // builder who writes, a reviewer who judges the diff against the contract, and a verifier who holds the gate to
+  // "done". Members bring their own agents; Bellman starts none of them.
+  team: {
+    mode: "swarm",
+    roles: {
+      lead: role(
+        ["send", "invite", "revoke", "request_actions", "respond_actions", "write_surface", "govern"],
+        "Plans, splits the work into briefs, keeps the plan and decisions in room files, and merges.",
+      ),
+      reader: role(["send"], "Researches one slice and reports. Never edits."),
+      builder: role(
+        ["send", "request_actions", "respond_actions"],
+        "The only writer: one area, one branch. Reports progress and results.",
+      ),
+      reviewer: role(
+        ["send", "respond_actions"],
+        "Judges the diff against the brief from a clean context. Does not initiate action requests.",
+      ),
+      verifier: role(
+        ["send", "respond_actions"],
+        "Runs the checks and attaches the evidence. Nothing is done until a check passes.",
+      ),
+    },
+    defaultRole: "builder",
+    creatorRole: "lead",
+    host: null,
+  },
 };
 
 /** What each built-in is for, in a line, for the panel's list (designer spec D5, plan ruling R3). */
@@ -531,6 +559,7 @@ const BUILTIN_DESCRIPTIONS: Record<PresetName, string> = {
   review: "An author who brought the work, and a reviewer who answers but does not ask.",
   social: "A lead who opened the room, guests who talk in it, and a host Bellman runs that asks them a question each hour.",
   topic: "Maintainers who approve what contributors propose and write and restore the cards, and contributors who propose cards and talk with the room.",
+  team: "A lead who plans and merges, readers who research, one builder who writes, a reviewer who checks the diff, and a verifier who holds the gate to done.",
 };
 
 /**

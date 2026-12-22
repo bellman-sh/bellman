@@ -27,6 +27,7 @@ means editing `extension/manifest.json` and running `npm run docs:gen` (root `CL
 | `registerPublicName` | `bellman_public_name` | [src/tools/public-name.ts:registerPublicName] |
 | `registerReport(server, identity, s, mail)` | `bellman_report` | [src/tools/report.ts:registerReport] |
 | `registerDecide` | `bellman_decide` | [src/tools/decide.ts:registerDecide] |
+| `registerTask` | `bellman_task` | [src/tools/task.ts:registerTask] |
 
 - `bellman_send` takes `to` (1 to 20 seat names, `message` and `artifact` only, resolved by `resolveAddressees` into the
   event's `toMemberIds`, ADR 0048); `bellman_start` and `bellman_confirm` return the caller's `name`

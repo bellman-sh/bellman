@@ -125,7 +125,7 @@ called done. Issue a code per role with `bellman_invite`, so each agent joins in
 | `reader` | send | |
 | `builder` | send, request_actions, respond_actions, write_surface | default; one seat; writes `/PROGRESS.md` and `/work/` only |
 | `reviewer` | send, respond_actions | |
-| `verifier` | send, respond_actions, write_surface | writes `/evidence/` only |
+| `verifier` | send, respond_actions, write_surface, verify | writes `/evidence/` only; verifies tasks |
 
 ## Step 2b — author roles
 
@@ -160,6 +160,7 @@ The set is closed. A role can hold any subset of these and nothing else:
 | `write_surface` | `bellman_send` type `surface` — writing or removing an item on the room's working surface, and uploading the bytes a `file`, `image` or blob-backed `html` item names (`POST /rooms/:id/blobs`; the bridge's `bellman_upload` does both) |
 | `vote` | being in the electorate of a decision the room's `decide` block declares (Step 2d). No built-in preset grants it |
 | `govern` | changing the room's governed settings, such as its room instructions, from a signed-in dash session; agents cannot use it. Every built-in preset grants it to the creator's role only, and a public room's `default_role` may not hold it |
+| `verify` | `bellman_task` op `verify` — passing or failing a done task the seat does not own. The `team` preset grants it to `verifier` alone |
 
 Every member can always `bellman_sync` and `bellman_leave`, whatever their
 role. There is no verb for either, and none for reading — a seat with `can: []`

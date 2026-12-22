@@ -178,7 +178,7 @@ describe("HTTP surface", () => {
   it("lets an MCP client connect and list the tools with no bearer key, and refuses its tool calls", async () => {
     const client = new Client({ name: "signed-out", version: "0.0.1" });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
-    expect((await client.listTools()).tools).toHaveLength(16);
+    expect((await client.listTools()).tools).toHaveLength(17);
     await expect(client.callTool({ name: "bellman_rooms", arguments: {} })).rejects.toThrow(/Unauthorized/);
     await client.close();
   });
@@ -207,10 +207,10 @@ describe("HTTP surface", () => {
     expect(res.status).toBe(401);
   });
 
-  it("lists the 16 tools over HTTP", async () => {
+  it("lists the 17 tools over HTTP", async () => {
     const client = await mcpClient("qk_dev_jesse");
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(16);
+    expect(tools).toHaveLength(17);
     await client.close();
   });
 });

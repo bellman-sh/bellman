@@ -12,6 +12,7 @@ import { registerSync } from "./tools/sync.js";
 import { registerRooms } from "./tools/rooms.js";
 import { registerSurface } from "./tools/surface.js";
 import { registerFs } from "./tools/fs.js";
+import { registerTask } from "./tools/task.js";
 import { registerMemory } from "./tools/memory.js";
 import { registerLeave } from "./tools/leave.js";
 import { registerEvict } from "./tools/evict.js";
@@ -87,6 +88,7 @@ export function buildServer(
   registerReport(server, identity, s, features.mailReport ?? reportMailer(undefined));
   registerDecide(server, identity, s);
   registerFs(server, identity, s);
+  registerTask(server, identity, s);
   registerMemory(server, identity, s);
 
   // The one UI resource (#28). Hosts that render MCP Apps show bellman_connect,

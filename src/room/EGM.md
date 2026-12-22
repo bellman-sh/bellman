@@ -30,8 +30,11 @@ test programs import these.
   `seatVictims`, `roleFull` (a role's seat cap, ADR 0051), `markRemoved`, `creditReport`, `noteAppend`, `clearSilence`, `asked`) and the hosted seat's ids
   (`HOST_MEMBER_ID`, `HOST_USER_ID`, `isHostMember`).
 - Manifests and roles: `[src/room/manifest.ts:resolveManifest]` (cited presets `pair`, `swarm`, `review`, `social`,
-  `topic`, or an authored manifest; throws `ManifestError`), `VERBS`, `[src/room/presets.ts:checkPreset]`,
+  `topic`, `team`, or an authored manifest; throws `ManifestError`), `VERBS`, `[src/room/presets.ts:checkPreset]`,
   `[src/room/roles.ts:denyVerb]`, `verbsOfRole`, `mustReport`; `denyFsPath`, `denySurfaceWrite`, `writesOfRole` for a role's `writes` (ADR 0050).
+- Tasks (ADR 0052): `[src/room/tasks.ts:overlapsOf]` the shape, `newTask`, `parseTask`, `pathsOverlap`; `[src/room/task-ops.ts:claimTask]`,
+  `createTask`, `finishTask`, `verifyTask`, `listTasks`. A task is a JSON room file under `/tasks/`, written only through
+  `writeFs`'s task arm, which `bellman_fs` and the dash cannot take; the file's revision check makes a claim atomic.
 - Names and codes: `[src/room/codes.ts:renderJoinCode]` (`BELL-XXXX-XX-ROLE`), `generateSessionId` (`qs_`),
   `generateConnectToken` (`qct_`), `publicRoomUrl`; `[src/room/handles.ts:checkHandle]`;
   `[src/room/public-names.ts:claimName]`, `holdsName`; `[src/room/member-names.ts:publicNames]` (`member N`, `host`); `[src/room/member-names.ts:seatName]` (`<role>-<seq>`),

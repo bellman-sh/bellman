@@ -4,6 +4,7 @@
  *
  *   bellman feature-request [words...]   open the feature-request form on GitHub, the words as its title
  *   bellman update [--check]             install the latest release from npm; --check only reports
+ *   bellman crew [room] [--seats ...]    start a team: a team room and a Claude Code session per seat (src/client/crew.ts)
  *   bellman doctor                       what Claude Code here runs of Bellman, and the fix for each thing off (src/client/doctor.ts)
  *   bellman version | help
  *
@@ -17,6 +18,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { crew, type CrewDeps } from "./crew.js";
 import { askDoor, doctor, type DoctorDeps } from "./doctor.js";
 import { doorRoot } from "./door.js";
 import { compareVersions, VERSION } from "./version.js";
@@ -33,6 +35,7 @@ const USAGE = [
   "",
   "  feature-request [words...]  open the feature-request form on GitHub; the words become its title",
   "  update [--check]            install the latest release from npm; --check only reports",
+  "  crew [room] [--seats ...]   start a team: a team room, and a Claude Code session per seat in tmux",
   "  doctor                      say what Claude Code here runs of Bellman, and how to fix what is off",
   "  version                     print the installed version (also --version, -v)",
   "  help                        print this text (also --help, -h)",
@@ -92,6 +95,8 @@ export interface CliDeps {
   packageRoot: string;
   out(line: string): void;
   err(line: string): void;
+  /** What `crew` needs (src/client/crew.ts); absent, the command is refused. */
+  crew?: CrewDeps;
   /** What `doctor` reads beyond the above (src/client/doctor.ts). */
   doctor: Omit<DoctorDeps, "version" | "exec" | "out">;
 }
@@ -115,6 +120,9 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
       return featureRequest(args, deps);
     case "update":
       return update(args, deps);
+    case "crew":
+      if (!deps.crew) return usageError("crew is not available here", deps);
+      return crew(args, deps.crew);
     case "doctor":
       if (args.length > 0) return usageError(`doctor does not take ${args.join(" ")}`, deps);
       return doctor({ ...deps.doctor, version: deps.version, exec: deps.exec, out: deps.out });
@@ -283,6 +291,20 @@ function realDeps(): CliDeps {
     packageRoot: dirname(fileURLToPath(new URL("../package.json", import.meta.url))),
     out: (line) => console.log(line),
     err: (line) => console.error(line),
+    crew: {
+      // Loaded on use: the MCP client and the sign-in are not needed by any other command.
+      connect: async () => {
+        const url = process.env.BELLMAN_URL ?? "https://mcp.bellman.sh/mcp";
+        const key = process.env.BELLMAN_KEY;
+        if (key) return (await import("./bridge.js")).connectRemote(url, key);
+        return (await import("./signin.js")).connectSignedIn({ serverUrl: url, log: (line) => console.error(line) });
+      },
+      exec: (command, args) => runSync(command, args, "pipe"),
+      cwd: process.cwd(),
+      now: () => Date.now(),
+      out: (line) => console.log(line),
+      err: (line) => console.error(line),
+    },
     doctor: {
       home: homedir(),
       cwd: process.cwd(),

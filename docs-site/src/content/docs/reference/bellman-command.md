@@ -1,9 +1,9 @@
 ---
 title: The bellman command
-description: bellman update, bellman doctor, bellman feature-request and bellman version, from the npm package.
+description: bellman crew, bellman update, bellman doctor, bellman feature-request and bellman version, from the npm package.
 ---
 
-`bellman` is a command you run in a terminal. It is not one of the tools your agent calls. It updates the npm package, says what Claude Code on your machine runs of Bellman, opens the feature-request form on GitHub, and prints the installed version.
+`bellman` is a command you run in a terminal. It is not one of the tools your agent calls. It starts a team of Claude Code sessions, updates the npm package, says what Claude Code on your machine runs of Bellman, opens the feature-request form on GitHub, and prints the installed version.
 
 The npm package, `@bellman-sh/mcp-server`, puts `bellman` on your PATH, and the installer at `https://bellman.sh/install.sh` installs that package. The Claude Code plugin does not, so a machine with only the plugin has no `bellman` command. To take the plugin's next release, run `claude plugin update bellman@bellman`.
 
@@ -14,12 +14,34 @@ Usage: bellman <command>
 
   feature-request [words...]  open the feature-request form on GitHub; the words become its title
   update [--check]            install the latest release from npm; --check only reports
+  crew [room] [--seats ...]   start a team: a team room, and a Claude Code session per seat in tmux
   doctor                      say what Claude Code here runs of Bellman, and how to fix what is off
   version                     print the installed version (also --version, -v)
   help                        print this text (also --help, -h)
 ```
 
 `bellman` with no command prints this, and so does `bellman help`. A command it does not know prints `bellman: unknown command "<name>"` and then this text, both to stderr, and exits 1.
+
+## `bellman crew`
+
+Run `bellman crew` in a repository to start a team there. It signs you in (or uses `BELLMAN_KEY`), then:
+
+1. It makes a room with the `team` preset's roles, plus a `launcher` seat for itself that can only invite.
+2. It mints one join code for each role it seats. Seats of the same role share a code.
+3. It starts a Claude Code session for each seat in its own tmux window of a session named `crew-<room>`. Each session starts with `BELLMAN_JOIN_CODE` set, so its bridge joins that seat at launch, and with an opening prompt that names its seat and job.
+4. The builder works in a git worktree of its own, beside the repository, on the branch `crew/<room>/builder`. If that worktree already exists, crew reuses it.
+5. It waits up to 15 minutes for the seats to join, then leaves the launcher's seat. If no seat has joined by then, it keeps the seat, because a room ends when its last member leaves.
+
+```text
+Usage: bellman crew [room name] [--seats lead,reader,builder,reviewer,verifier] [--print] [--no-worktree]
+```
+
+- The room name defaults to `<directory> crew`.
+- `--seats` picks the seats, comma-separated. Repeat a role for more than one, as in `--seats lead,reader,reader,builder,verifier`. A crew has exactly one lead and at most one builder.
+- `--print` prints a command for each seat instead of starting it. It is also what happens when tmux is missing. A code seats whoever redeems it until it expires, so keep those lines to yourself.
+- `--no-worktree` starts the builder in the current directory.
+
+Each session needs `claude` on your PATH and the Bellman plugin installed, because the plugin's bridge is what joins at launch. The server starts no agents: crew runs on your machine and starts only your own `claude`.
 
 ## `bellman update`
 

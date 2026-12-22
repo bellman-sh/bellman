@@ -55,8 +55,10 @@ into the mod.
 - `[src/client/signin.ts:connectSignedIn]` browser OAuth with PKCE on a loopback callback (`CALLBACK_PORTS` 51004-51008);
   `[src/client/signin.ts:signedInAs]`. `[src/client/credentials.ts]` the credential file (`readServer`, `writeServer`,
   `acquireLock`, `busCredentials`).
-- `[src/client/cli.ts:run]` the `bellman` command: `help`, `version`, `feature-request`, `update [--check]`, `doctor`.
-  `[src/client/doctor.ts:diagnose]` read-only checks with a fix command for each finding.
+- `[src/client/cli.ts:run]` the `bellman` command: `help`, `version`, `feature-request`, `update [--check]`, `doctor`, `crew`.
+  `[src/client/doctor.ts:diagnose]` read-only checks with a fix command for each finding. `[src/client/crew.ts:crew]` starts a
+  team (ADR 0053): a team room with an invite-only `launcher` seat, a code per role, a `claude` per seat in tmux (or printed
+  commands), the builder in a git worktree; it leaves once every seat has joined, or after 15 minutes if any has, never while none has.
 
 ## Invariants
 
@@ -92,7 +94,7 @@ into the mod.
 - Client processes and network: a loopback HTTP listener on 127.0.0.1:51004-51008 and a detached browser launcher
   `[src/client/signin.ts:openBrowser]`; MCP over Streamable HTTP to `BELLMAN_URL` (default `https://mcp.bellman.sh/mcp`)
   `[src/client/channel.ts]`; WebSockets to `/ws` `[src/client/room-socket.ts:attempt]`; `ps` for parent pids `[src/client/inbox.ts:parentPid]`;
-  `npm` and `claude --version` from the CLI `[src/client/cli.ts:update]`, `[src/client/doctor.ts:diagnose]`.
+  `npm` and `claude --version` from the CLI `[src/client/cli.ts:update]`, `[src/client/doctor.ts:diagnose]`; `git worktree add`, `tmux` and `claude` from `[src/client/crew.ts:crew]`.
 
 ## Verification
 

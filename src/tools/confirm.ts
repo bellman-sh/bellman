@@ -47,7 +47,7 @@ Your seat is the role the previewed code carried, fixed at bellman_connect: revo
 
 Returns: { session_id, member_id, name (your seat name), members[] (present first, each with room_role and name), room (as previewed), recall: { home (your home-note paths, newest first; read one with bellman_memory), home_omitted, paused (true: the account holds its notes back, and none are listed) }, briefs (untrusted envelopes, from the ${BRIEFS_ON_JOIN} members heard from most recently), briefs_omitted (how many other present members' briefs were left out), surface: { cursor, items (untrusted envelopes), frames, window, next }, room_instructions? (as in bellman_connect), cursor }
 surface is the front window. The whole reply is at most 24,000 characters: surface items are cut first (next pages the rest), briefs second. bellman_sync carries each later change as a surface event and returns the front window with surface: true; bellman_surface pages with next or reads a frame.
-Verbs are enforced by the server: a call outside your_verbs is refused, naming the verb you lack. Reading the room and leaving it are never gated.
+Verbs are enforced by the server; reading and leaving are never gated.
 Keep member_id and cursor: bellman_sync and bellman_send need them.
 Errors: "connect token invalid or expired": re-run bellman_connect. "your org's policy does not allow rooms with org ..." / "org ...'s policy does not allow members of your org" (policy, either side of the join, checked again here), "your org's policy forbids granting ... to peers".`,
       inputSchema: {

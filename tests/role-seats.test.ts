@@ -1,6 +1,6 @@
 /** A role's seat cap (ADR 0051): the manifest rule, the team preset's caps, and the join a full role refuses. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { resolveManifest } from "../src/room/manifest.js";
+import { ROOM_MEMBER_CEILING, resolveManifest } from "../src/room/manifest.js";
 import { roleFull } from "../src/room/members.js";
 import { DEV_KEY, Harness } from "./helpers/harness.js";
 import { pairUp, type PairedSession } from "./helpers/flows.js";
@@ -21,7 +21,8 @@ describe("a role's seats in the manifest", () => {
   it("is refused below 1, fractional, or past the room's ceiling", () => {
     expect(() => resolveManifest(authored(0))).toThrow();
     expect(() => resolveManifest(authored(1.5))).toThrow();
-    expect(() => resolveManifest(authored(5001))).toThrow(/ceiling/);
+    expect(() => resolveManifest(authored(5001))).toThrow();
+    expect(ROOM_MEMBER_CEILING, "the schema's seats bound is the ceiling").toBe(5000);
   });
 
   it("caps the team preset's lead and builder at one, and nobody else", () => {

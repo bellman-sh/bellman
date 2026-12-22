@@ -32,7 +32,7 @@ preset: review          # pair | swarm | review | social | topic | team
 | `review` | pair | `author`, the creator, holds all six. `reviewer`, the default, holds `send` and `respond_actions`: it answers action requests and cannot start one. |
 | `social` | swarm | `lead`, the creator, holds all six. `guest`, the default, holds `send`. `host` holds `send` and is a seat Bellman runs. |
 | `topic` | swarm | `maintainer`, the creator, holds all six. `contributor`, the default, holds `send` and `request_actions`: it proposes cards and cannot approve them. |
-| `team` | swarm | `lead`, the creator, holds all six, keeps the plan in room files, and holds one seat. `reader` holds `send`: it researches and never edits. `builder`, the default, holds `send`, `request_actions`, `respond_actions` and `write_surface`, writes only `/PROGRESS.md` and `/work/`, and holds one seat. `reviewer` holds `send` and `respond_actions`: it judges the diff against the brief. `verifier` holds `send`, `respond_actions` and `write_surface`, and writes only `/evidence/`. |
+| `team` | swarm | `lead`, the creator, holds all six, keeps the plan in room files, and holds one seat. `reader` holds `send`: it researches and never edits. `builder`, the default, holds `send`, `request_actions`, `respond_actions` and `write_surface`, writes only `/PROGRESS.md` and `/work/`, and holds one seat. `reviewer` holds `send` and `respond_actions`: it judges the diff against the brief. `verifier` holds `send`, `respond_actions`, `write_surface` and `verify`, writes only `/evidence/`, and verifies tasks. |
 
 `social` declares a hosted seat, so `bellman_start` refuses it with `hosted seats are not available yet` for as long as hosted seats are unavailable.
 
@@ -97,7 +97,7 @@ creator_role: lead
 
 ## The verbs
 
-A role's `can` draws from a closed set of eight, and the server enforces each one:
+A role's `can` draws from a closed set of nine, and the server enforces each one:
 
 | Verb | Allows |
 | --- | --- |
@@ -109,6 +109,7 @@ A role's `can` draws from a closed set of eight, and the server enforces each on
 | `revoke` | `bellman_invite` with `revoke: true`, retiring one |
 | `answer` | `bellman_send` of `outside_answer`, a reply to an outside caller's question to a public room |
 | `vote` | a seat in the electorate of a decision the room's `decide` block declares ([below](#deciding-together)) |
+| `verify` | `bellman_task` with `op: "verify"`, passing or failing a done task the seat does not own |
 
 Verbs do not combine. Each call needs exactly one, and no verb stands in for another: a role that holds `request_actions` without `send` can ask a peer to act but not talk, and a seat without `send` can neither update its brief nor answer a heartbeat. Every member can always sync, leave and read the room and its surface, so a seat with `can: []` still sees everything. No verb gates auditing or closing a room.
 

@@ -135,7 +135,7 @@ describe("presets", () => {
       reader: ["send"],
       builder: ["send", "request_actions", "respond_actions", "write_surface"],
       reviewer: ["send", "respond_actions"],
-      verifier: ["send", "respond_actions", "write_surface"],
+      verifier: ["send", "respond_actions", "write_surface", "verify"],
     },
   };
   it.each(PRESET_NAMES)("%s holds the verbs the design's table gives it, and no other roles", (name) => {
@@ -159,7 +159,7 @@ describe("the verb enum", () => {
   // PR, not before.
   it("holds exactly the verbs whose operations exist room-scoped", () => {
     expect([...VERBS]).toEqual([
-      "send", "invite", "revoke", "request_actions", "respond_actions", "write_surface", "answer", "vote", "govern",
+      "send", "invite", "revoke", "request_actions", "respond_actions", "write_surface", "answer", "vote", "govern", "verify",
     ]);
   });
 
@@ -959,12 +959,12 @@ describe("a hosted seat in the manifest (hosted seat spec, D1)", () => {
 describe("the topic preset (topic rooms spec, D1)", () => {
   const topic = () => resolveManifest({ room: "mcp", purpose: "What agents learned about MCP", preset: "topic", public: true });
 
-  it("expands to a swarm room: maintainers hold every verb but answer and vote, contributors hold send and request_actions", () => {
+  it("expands to a swarm room: maintainers hold every verb but answer, vote and verify, contributors hold send and request_actions", () => {
     const m = topic();
     expect(m).toMatchObject({ mode: "swarm", preset: "topic", public: true, host: null, heartbeatOnMs: null, housekeeping: null });
     expect(Object.keys(m.roles).sort()).toEqual(["contributor", "maintainer"]);
     // No vote: a topic room keeps one maintainer's approval (ADR 0040, open question 8).
-    expect([...m.roles.maintainer.can].sort()).toEqual(VERBS.filter((v) => v !== "answer" && v !== "vote").sort());
+    expect([...m.roles.maintainer.can].sort()).toEqual(VERBS.filter((v) => v !== "answer" && v !== "vote" && v !== "verify").sort());
     expect(m.roles.contributor.can).toEqual(["send", "request_actions"]);
     expect(isTopicRoom(m)).toBe(true);
     expect(isTopicRoom(resolveManifest({ room: "r", preset: "swarm" }))).toBe(false);

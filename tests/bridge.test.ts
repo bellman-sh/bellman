@@ -255,7 +255,7 @@ describe("delivery as events land", () => {
     expect(names).toEqual([
       "bellman_audit", "bellman_confirm", "bellman_connect", "bellman_decide", "bellman_evict", "bellman_fs",
       "bellman_invite", "bellman_leave", "bellman_memory", "bellman_public_name", "bellman_report", "bellman_rooms", "bellman_send", "bellman_start",
-      "bellman_surface", "bellman_sync", "bellman_upload", "bellman_wait", "bellman_whoami",
+      "bellman_surface", "bellman_sync", "bellman_task", "bellman_upload", "bellman_wait", "bellman_whoami",
     ]);
   });
 
@@ -937,7 +937,7 @@ describe("bellman_whoami", () => {
   const remoteToolNames = [
     "bellman_audit", "bellman_confirm", "bellman_connect", "bellman_decide", "bellman_evict", "bellman_fs",
     "bellman_invite", "bellman_leave", "bellman_memory", "bellman_public_name", "bellman_report", "bellman_rooms", "bellman_send", "bellman_start",
-    "bellman_surface", "bellman_sync",
+    "bellman_surface", "bellman_sync", "bellman_task",
   ];
 
   it("reports the signed-in identity", async () => {

@@ -21,6 +21,7 @@ import type { BanScope } from "../bans.js";
 import { MAX_REPORT_NOTE_CHARS, REPORTS_PER_DAY, REPORT_REASONS, type NewReport, type ReportMailer, type ReportTarget } from "../reports.js";
 import { questionTask } from "../outside.js";
 import { claimName } from "./public-names.js";
+import { isTaskPath } from "./tasks.js";
 import { denyFsPath, denySurfaceWrite, denyVerb } from "./roles.js";
 import { sendKeyFor, sendLimitFor } from "./send-limit.js";
 import { JOINED_SCAN, type BellmanStore, type EventBody, type RemovalRequest, type FsPage, type FsWrite } from "../storage/store.js";
@@ -2072,21 +2073,27 @@ export async function writeFs(
   sessionId: string,
   memberId: string,
   input: FsWriteInput,
+  /** A task write (ADR 0052): `task-ops.ts` has checked the transition and names the verb it needs. */
+  task?: { verb: Verb },
 ): Promise<RoomResult<{ path: string; rev: number; cursor: number; replayed: boolean }>> {
   const norm = normalizePath(input.path);
   if (!norm.ok) return refuse("invalid", `invalid path: ${norm.reason}.`);
+  if (isTaskPath(norm.path) !== (task !== undefined)) {
+    return refuse("forbidden", task ? "invalid: a task lives under /tasks/." : "/tasks/ is written by bellman_task: claim, finish and verify tasks there.");
+  }
   const ns = namespaceOf(norm.path);
   if (ns.ns === "bellman") {
     return refuse("forbidden", `${GOVERNED_VIEW_ROOT}/ is read-only: change room settings in the dash (room settings, PUT /rooms/${sessionId}/config/room_instructions).`);
   }
   if (ns.ns === "app") return refuse("forbidden", "apps_not_enabled: /apps/ is reserved for room apps, which this room cannot run yet.");
-  const gate = await gateSeat(store, actor, sessionId, memberId, ns.ns === "memory" ? "send" : "write_surface");
+  const gate = await gateSeat(store, actor, sessionId, memberId, task?.verb ?? (ns.ns === "memory" ? "send" : "write_surface"));
   if (!gate.ok) return gate;
   const session = gate.value;
   const me = await findMember(store, session, memberId, actor);
   if (!me) return refuse("forbidden", "member_id is not yours or has left the session.");
-  // A role's `writes` (ADR 0050) bounds the room files its write_surface reaches. Memory is the seat's own.
-  const outside = ns.ns === "room" ? denyFsPath(session, me, norm.path) : null;
+  // A role's `writes` (ADR 0050) bounds the room files its write_surface reaches. Memory is the seat's own; a task's
+  // transition was checked by its operation.
+  const outside = ns.ns === "room" && !task ? denyFsPath(session, me, norm.path) : null;
   if (outside !== null) return refuse("forbidden", outside);
   const admitted = await admitSend(store, sessionId, me);
   if (!admitted.ok) return admitted;

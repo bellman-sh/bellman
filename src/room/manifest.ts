@@ -20,12 +20,14 @@ import { MAX_PATH_CHARS, namespaceOf, normalizePath } from "../files/fs-path.js"
  * `answer` gates `bellman_send type: "outside_answer"`, a seat's reply to a question an outside A2A caller
  * put to a public room. No built-in preset grants it: a creator adds it to the one role that speaks for the room.
  *
+ * `verify` (ADR 0052) passes or fails a done task in `bellman_task`. The `team` preset gives it to `verifier` alone.
+ *
  * `vote` (ADR 0040, #403) puts a seat in the electorate a decision snapshots when it opens (`electorateOf`), which
  * is what `castVote` checks. No built-in preset grants it, and resolveManifest refuses it on a role a public room's
  * permanent code seats.
  */
 export const VERBS = [
-  "send", "invite", "revoke", "request_actions", "respond_actions", "write_surface", "answer", "vote", "govern",
+  "send", "invite", "revoke", "request_actions", "respond_actions", "write_surface", "answer", "vote", "govern", "verify",
 ] as const satisfies readonly Verb[];
 
 /** The kinds a `decide` block and a role's `veto` may name (ADR 0040, decision 10). See DecisionKind. */
@@ -270,7 +272,7 @@ const RoleDefShape = z.strictObject({
   // The room-file paths this seat may write (ADR 0050), narrowing write_surface. Checked in resolveManifest.
   writes: z.array(z.string().max(MAX_PATH_CHARS)).min(1).max(MAX_ROLE_WRITES).nullish(),
   // How many members may hold this role at once (ADR 0051).
-  seats: z.number().int().min(1).refine((n) => n <= ROOM_MEMBER_CEILING, "seats is at most the room's ceiling").nullish(),
+  seats: z.number().int().min(1).max(5000).nullish(),
 });
 
 /**
@@ -552,8 +554,8 @@ const PRESETS: Record<PresetName, PresetBody> = {
         "Judges the diff against the brief from a clean context. Does not initiate action requests.",
       ),
       verifier: role(
-        ["send", "respond_actions", "write_surface"],
-        "Runs the checks and files the evidence under /evidence/. Nothing is done until a check passes.",
+        ["send", "respond_actions", "write_surface", "verify"],
+        "Runs the checks, files the evidence under /evidence/ and verifies tasks. Nothing is done until a check passes.",
         ["/evidence"],
       ),
     },

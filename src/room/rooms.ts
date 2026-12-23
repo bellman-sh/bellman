@@ -26,8 +26,8 @@ import { denyFsPath, denySurfaceWrite, denyVerb } from "./roles.js";
 import { sendKeyFor, sendLimitFor } from "./send-limit.js";
 import { JOINED_SCAN, type BellmanStore, type EventBody, type RemovalRequest, type FsPage, type FsWrite } from "../storage/store.js";
 import { ROOM_MEMBER_CEILING, capacityOf, isPublic, isTopicRoom } from "./manifest.js";
-import { isActiveMember, isActivePerson, isRemovedMember, NO_SOCKETS, lastSeen } from "./members.js";
-import { STALE_AFTER_MS, presentMembers } from "./presence.js";
+import { isActiveMember, isActivePerson, isProgram, isRemovedMember, NO_SOCKETS, lastSeen } from "./members.js";
+import { STALE_AFTER_MS, presenceOf } from "./presence.js";
 import { ROOM_TAIL, cardResult, messageResult, roomSummary, surfaceItem, type CardResult, type MessageResult } from "../projections.js";
 import { MAX_MESSAGE_SCAN, searchCards, searchMessages } from "../surface/search.js";
 import { briefAuthors, memoryAuthors, publicReadEvent, readableEvent, readableEvents, seesMemory } from "../public-event.js";
@@ -133,7 +133,8 @@ export function seatedMembers(
   now: number = Date.now(),
   connected: ReadonlySet<string> = NO_SOCKETS,
 ): Member[] {
-  return presentMembers(s.members, now, connected);
+  // A program's seat counts however quiet it is, because `seatVictims` never takes it (ADR 0055).
+  return s.members.filter((m) => (isProgram(m) && isActiveMember(m)) || presenceOf(m, now, connected) === "present");
 }
 
 /**
@@ -628,8 +629,11 @@ export async function liveRooms(s: BellmanStore, identity: Identity): Promise<Re
     if (rooms.length >= ROOMS_LIMIT) break;
     const session = await s.getSession(id);
     if (!session || session.closed) continue;
-    const mine = session.members.filter((m) => m.userId === identity.userId && isActiveMember(m));
-    if (mine.length === 0) continue;
+    const held = session.members.filter((m) => m.userId === identity.userId && isActiveMember(m));
+    if (held.length === 0) continue;
+    // A program's seat (ADR 0055) is not one an agent should speak from, so it is shown only when it is all that is left.
+    const own = held.filter((m) => !isProgram(m));
+    const mine = own.length > 0 ? own : held;
     const ttl = isTopicRoom(session.manifest) ? PROPOSAL_TTL_MS : ACTION_REQUEST_TTL_MS;
     const live = session.lastActionRequestAt !== undefined && now <= session.lastActionRequestAt + ttl;
     const [connected, tail, window] = await Promise.all([

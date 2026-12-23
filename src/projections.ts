@@ -56,7 +56,7 @@ export const fsFile = (r: FsRow) => untrusted(fsOrigin(r), fsFileView(r));
  * the fields it reads, so a member still arriving, with no place in the join
  * order yet, can be shown as one.
  */
-export function storedMember(m: Pick<Member, "memberId" | "label" | "orgId" | "agent" | "capabilities" | "roomRole" | "leftAt" | "seq">) {
+export function storedMember(m: Pick<Member, "memberId" | "label" | "orgId" | "agent" | "capabilities" | "roomRole" | "leftAt" | "seq" | "programKeyHash">) {
   return {
     member_id: m.memberId,
     label: m.label,
@@ -67,6 +67,8 @@ export function storedMember(m: Pick<Member, "memberId" | "label" | "orgId" | "a
     capabilities: m.capabilities,
     room_role: m.roomRole,
     active: m.leftAt === null,
+    // Only when true: the seat is a program's (ADR 0055). Its key's hash is never shown.
+    ...(m.programKeyHash !== undefined ? { program: true as const } : {}),
   };
 }
 

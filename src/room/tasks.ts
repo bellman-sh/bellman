@@ -11,7 +11,7 @@ export const TASK_ROOT = "/tasks";
 export const MAX_TASKS = 200;
 export const MAX_TASK_PATHS = 32;
 
-export const TASK_STATES = ["open", "claimed", "done", "verified"] as const;
+export const TASK_STATES = ["open", "claimed", "done", "verified", "parked"] as const;
 export type TaskState = (typeof TASK_STATES)[number];
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -44,8 +44,9 @@ export interface Task {
   paths: string[];
   state: TaskState;
   owner: TaskSeat | null;
-  /** What the owner said proves it done; the verifier's note on a verify. */
+  /** What the owner said proves it done. */
   evidence: string | null;
+  /** The verifier's note on a verify, or why the task was parked. */
   note: string | null;
   verified_by: TaskSeat | null;
 }

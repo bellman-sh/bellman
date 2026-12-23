@@ -1,4 +1,4 @@
-import type { ConnectResult, RoomsResult, StartResult, SurfaceItemWire, SurfaceResult, Untrusted } from "../src/types.js";
+import type { ConnectResult, RoomsResult, StartResult, SurfaceItemWire, SurfaceResult, Untrusted, TaskWire } from "../src/types.js";
 
 const T0 = Date.parse("2026-03-15T12:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -113,4 +113,27 @@ export function surfaceFixture(): SurfaceResult {
       ],
     },
   };
+}
+
+/** A task as bellman_task lists it. */
+export function taskFixture(id: string, state: string, over: Partial<TaskWire["task"]["data"]> = {}): TaskWire {
+  return {
+    id, state, rev: 1,
+    task: {
+      trust: "untrusted", origin: { memberId: "m_lead", label: "jesse@codenerd" },
+      data: { title: id, task: "Do it", output: "a PR", done_when: "tests pass", owner: null, evidence: null, note: null, ...over },
+    },
+  };
+}
+
+/** The surface with a board on it, read by an account holding every seat a move can take. */
+export function boardFixture(): SurfaceResult {
+  const s = surfaceFixture();
+  s.your_seats = [
+    { member_id: "m_lead", role: "lead", verbs: ["send", "write_surface"] },
+    { member_id: "m_build", role: "builder", verbs: ["send"] },
+    { member_id: "m_check", role: "verifier", verbs: ["send", "verify"] },
+  ];
+  s.surface.items.push(item({ key: "board", kind: "board", title: "Tasks", placement: { x: 0, y: 800, w: 1040, h: 480 } }));
+  return s;
 }

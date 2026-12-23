@@ -33,7 +33,8 @@ test programs import these.
   `topic`, `team`, or an authored manifest; throws `ManifestError`), `VERBS`, `[src/room/presets.ts:checkPreset]`,
   `[src/room/roles.ts:denyVerb]`, `verbsOfRole`, `mustReport`; `denyFsPath`, `denySurfaceWrite`, `writesOfRole` for a role's `writes` (ADR 0050).
 - Tasks (ADR 0052): `[src/room/tasks.ts:overlapsOf]` the shape, `newTask`, `parseTask`, `pathsOverlap`; `[src/room/task-ops.ts:claimTask]`,
-  `createTask`, `finishTask`, `verifyTask`, `listTasks`. A task is a JSON room file under `/tasks/`, written only through
+  `createTask`, `finishTask`, `verifyTask`, `parkTask`, `listTasks`, and `moveTask`, the one door for a move that
+  `bellman_task` and the dash's task route share. A task is a JSON room file under `/tasks/`, written only through
   `writeFs`'s task arm, which `bellman_fs` and the dash cannot take; the file's revision check makes a claim atomic.
 - Names and codes: `[src/room/codes.ts:renderJoinCode]` (`BELL-XXXX-XX-ROLE`), `generateSessionId` (`qs_`),
   `generateConnectToken` (`qct_`), `publicRoomUrl`; `[src/room/handles.ts:checkHandle]`;

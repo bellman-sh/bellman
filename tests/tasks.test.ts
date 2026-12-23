@@ -108,6 +108,22 @@ describe("bellman_task in a team room", () => {
     expect((await lead({ op: "claim", id: "t-nothere" })).text).toContain("no such task");
   });
 
+  it("parks a claimed task for the seat that keeps the plan, and only that seat puts it back", async () => {
+    const id = await make("x", []);
+    await builder({ op: "claim", id });
+    expect((await builder({ op: "park", id })).text).toContain("no surface items");
+    const parked = await lead({ op: "park", id, text: "waiting on legal" });
+    expect(parked.isError, parked.text).toBe(false);
+    expect((parked.data.task as { task: Envelope<Task> }).task.data).toMatchObject({ state: "parked", owner: null, note: "waiting on legal" });
+
+    // The seat that was working on it is told, not overruled in silence.
+    expect((await builder({ op: "done", id, text: "finished" })).text).toContain("only the seat that claimed");
+    expect((await builder({ op: "claim", id })).text).toContain("is parked, not open");
+    expect((await lead({ op: "park", id })).text).toContain("is parked");
+    expect((await builder({ op: "release", id })).text).toContain("no surface items");
+    expect((await lead({ op: "release", id })).data.task).toMatchObject({ state: "open", task: { data: { note: null } } });
+  });
+
   it("gives one of two racing claims the task and the other stale", async () => {
     const id = await make("race", []);
     const [a, b] = await Promise.all([builder({ op: "claim", id }), lead({ op: "claim", id })]);

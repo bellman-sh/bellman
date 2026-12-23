@@ -61,7 +61,7 @@ To remove one, send `{ "key": "plan", "remove": true }`.
 | Field | |
 |---|---|
 | `key` | Required. `[a-z][a-z0-9_-]{0,30}`: a lowercase letter, then lowercase letters, digits, `_` or `-`, 31 characters at most, so `look-links` is a key. `__proto__`, `constructor` and `prototype` are refused. |
-| `kind` | Required. One of the nine kinds below. |
+| `kind` | Required. One of the kinds below. |
 | `title` | Optional, 1 to 120 characters. |
 | `body` | 1 to 8,000 characters, for the kinds that take one. |
 | `ends` | `{ from, to }`, on a connector and nothing else. |
@@ -100,6 +100,12 @@ If a write times out, retry it with the same `idempotency_key` (an optional
 | `html` | `body` with the page inline, or `blob: { id }` of a blob stored as `text/html`, never both | See below. |
 | `shape` | `shape: { form, color?, flip? }` and `placement: { x, y, w, h }` | No `body`: its label is `title`. `form` is `rect`, `ellipse`, `diamond`, `arrow` or `line`; `color` is `slate` (the default), `blue`, `green`, `amber`, `red` or `violet`, or a hex colour such as `#3b82f6` (`#rgb` or `#rrggbb`, stored as lowercase `#rrggbb`); `flip: true` draws an arrow or a line from the bottom-left to the top-right. |
 | `frame` | `title` and `placement: { x, y, w, h }` | No `body`. A numbered rectangle: a card whose centre is inside it belongs to it. Frames may touch but not overlap, and a room holds at most 100. Frame numbers follow creation order, so frame 1 is where a reader starts. |
+| `board` | `placement: { x, y, w, h }`, and `title` if you like | No `body`. Draws the room's tasks as cards in a column for each state: open, claimed, done, verified, parked. Give it about `w: 1040, h: 480`. |
+
+**For the status of work, place a `board`, not a status card.** Its cards are the
+room's tasks, so it is never behind them: create, claim, finish and park work
+with `bellman_task`, and the board follows. A text card that lists who is doing
+what is out of date as soon as one of them moves.
 
 **An `html` item is a self-contained page.** The control panel renders it only
 inside a sandboxed frame on another origin. Its inline script and style and its

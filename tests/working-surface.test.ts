@@ -431,6 +431,23 @@ describe("widget kind", () => {
   });
 });
 
+describe("board kind (ADR 0054)", () => {
+  const reason = (payload: unknown) => { const r = normalizeSurfaceWrite(payload); return r.ok ? "ok" : r.reason; };
+  const placement = { x: 0, y: 0, w: 1040, h: 480 };
+  it("normalises to a place and a size, with no body and no frame placement", () => {
+    expect(normalizeSurfaceWrite({ key: "board", kind: "board", title: "Tasks", placement })).toEqual({ ok: true, blobId: null, write: { key: "board", item: {
+      key: "board", kind: "board", title: "Tasks", body: null, ends: null, placement, blob: null, shape: null,
+    } } });
+  });
+
+  it("refuses a body, a placement with no size, and a frame number", () => {
+    expect(reason({ key: "b", kind: "board", body: "- a card", placement })).toContain("a board has no body");
+    expect(reason({ key: "b", kind: "board" })).toContain("a board needs placement { x, y, w, h }");
+    expect(reason({ key: "b", kind: "board", placement: { x: 0, y: 0 } })).toContain("a board needs placement { x, y, w, h }");
+    expect(reason({ key: "b", kind: "board", placement, frame: 1 })).toContain("frame: 1 places");
+  });
+});
+
 describe("a widget on the wire", () => {
   const base = { cursor: 3, at: 1_700_000_000_003, byMemberId: "m_peer", byLabel: "peer@acme" };
   it("carries widget as stored, and null on every other row", () => {

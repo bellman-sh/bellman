@@ -36,6 +36,33 @@ describe("GET /rooms through the Worker", () => {
   });
 });
 
+/** Program seats (ADR 0055) over the real objects: the key reaches its route through the Worker's gate, and no other. */
+describe("a program's key through the Worker", () => {
+  it("posts, wakes a waiting read, opens no tool or other route, and ends with its seat", async () => {
+    const store = new DurableObjectStore(env as never);
+    await store.createSession(session({ id: "qs_prog", manifest: { ...session().manifest, mode: "swarm" }, members: [member()] }));
+    const send = (method: string, path: string, key: string, body?: unknown) => {
+      const text = body === undefined ? undefined : JSON.stringify(body);
+      return call(path, { method, body: text, headers: { authorization: `Bearer ${key}`, ...(text ? { "content-type": "application/json", "content-length": String(text.length) } : {}) } });
+    };
+    const made = await send("POST", "/rooms/qs_prog/programs", KEY, { name: "Per Gram" });
+    expect(made.status, await made.clone().text()).toBe(201);
+    const { key, member_id } = (await made.json()) as { key: string; member_id: string };
+
+    const sent = await send("POST", "/rooms/qs_prog/messages", key, { text: "hello" });
+    expect(sent.status, await sent.clone().text()).toBe(201);
+    const { cursor } = (await sent.json()) as { cursor: number };
+    const waiting = send("GET", `/rooms/qs_prog/messages?after=${cursor}&wait=10`, key);
+    await store.appendEvent("qs_prog", { type: "message", fromMemberId: "m_creator", fromUserId: "u_jesse", fromLabel: "j", payload: { text: "hi" }, refId: String(cursor) });
+    expect(await (await waiting).json()).toMatchObject({ messages: [{ data: { text: "hi", ref_id: String(cursor) } }] });
+
+    expect((await send("POST", "/mcp", key, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "bellman_rooms", arguments: {} } })).status).toBe(401);
+    expect((await send("GET", "/me/rooms", key)).status).toBe(401);
+    expect((await send("DELETE", `/rooms/qs_prog/programs/${member_id}`, KEY)).status).toBe(204);
+    expect((await send("GET", "/rooms/qs_prog/messages", key)).status).toBe(401);
+  });
+});
+
 /**
  * The admin's reads and the delete (#65) over the real objects: the org index in the registry, the
  * schedule on the room, and the purge on its alarm, reached through the Worker's own dispatch. KEY is

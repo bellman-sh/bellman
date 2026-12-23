@@ -5,6 +5,7 @@
  *   bellman feature-request [words...]   open the feature-request form on GitHub, the words as its title
  *   bellman update [--check]             install the latest release from npm; --check only reports
  *   bellman crew [room] [--seats ...]    start a team: a team room and a Claude Code session per seat (src/client/crew.ts)
+ *   bellman program add|remove ...       a key for a program to post and read in one room (src/client/program.ts)
  *   bellman doctor                       what Claude Code here runs of Bellman, and the fix for each thing off (src/client/doctor.ts)
  *   bellman version | help
  *
@@ -21,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { crew, type CrewDeps } from "./crew.js";
 import { askDoor, doctor, type DoctorDeps } from "./doctor.js";
 import { doorRoot } from "./door.js";
+import { program, type ProgramDeps } from "./program.js";
 import { compareVersions, VERSION } from "./version.js";
 
 const PACKAGE = "@bellman-sh/mcp-server";
@@ -36,6 +38,7 @@ const USAGE = [
   "  feature-request [words...]  open the feature-request form on GitHub; the words become its title",
   "  update [--check]            install the latest release from npm; --check only reports",
   "  crew [room] [--seats ...]   start a team: a team room, and a Claude Code session per seat in tmux",
+  "  program add|remove ...      give a program a seat and a key in one private room, or take them away",
   "  doctor                      say what Claude Code here runs of Bellman, and how to fix what is off",
   "  version                     print the installed version (also --version, -v)",
   "  help                        print this text (also --help, -h)",
@@ -97,6 +100,8 @@ export interface CliDeps {
   err(line: string): void;
   /** What `crew` needs (src/client/crew.ts); absent, the command is refused. */
   crew?: CrewDeps;
+  /** What `program` needs (src/client/program.ts); absent, the command is refused. */
+  program?: ProgramDeps;
   /** What `doctor` reads beyond the above (src/client/doctor.ts). */
   doctor: Omit<DoctorDeps, "version" | "exec" | "out">;
 }
@@ -123,6 +128,9 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     case "crew":
       if (!deps.crew) return usageError("crew is not available here", deps);
       return crew(args, deps.crew);
+    case "program":
+      if (!deps.program) return usageError("program is not available here", deps);
+      return program(args, deps.program);
     case "doctor":
       if (args.length > 0) return usageError(`doctor does not take ${args.join(" ")}`, deps);
       return doctor({ ...deps.doctor, version: deps.version, exec: deps.exec, out: deps.out });
@@ -302,6 +310,25 @@ function realDeps(): CliDeps {
       exec: (command, args) => runSync(command, args, "pipe"),
       cwd: process.cwd(),
       now: () => Date.now(),
+      out: (line) => console.log(line),
+      err: (line) => console.error(line),
+    },
+    program: {
+      serverUrl: process.env.BELLMAN_URL ?? "https://mcp.bellman.sh/mcp",
+      token: async (serverUrl) => {
+        if (process.env.BELLMAN_KEY) return process.env.BELLMAN_KEY;
+        const { connectSignedIn } = await import("./signin.js");
+        const { credentialsDir, storedAccessToken } = await import("./credentials.js");
+        const remote = await connectSignedIn({ serverUrl, log: (line) => console.error(line) });
+        try {
+          // Listing tools needs no sign-in, so a call is what refreshes an old token, or opens the browser for a first one.
+          await remote.callTool({ name: "bellman_rooms", arguments: {} });
+        } finally {
+          await remote.close();
+        }
+        return storedAccessToken(credentialsDir(), serverUrl);
+      },
+      fetch: (url, init) => fetch(url, init),
       out: (line) => console.log(line),
       err: (line) => console.error(line),
     },

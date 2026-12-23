@@ -99,6 +99,11 @@ export interface Member {
    * on rows stored before the field existed, which read as not a stranger.
    */
   via?: "permanent" | "binding";
+  /**
+   * The SHA-256 of a program seat's key (ADR 0055); absent for every other seat. Never projected: a roster shows
+   * `program: true` and not this.
+   */
+  programKeyHash?: string;
 }
 
 /**

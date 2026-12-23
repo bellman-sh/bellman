@@ -15,7 +15,7 @@ import { BLOB_ID } from "../files/blobs.js";
 import { fingerprint } from "../storage/idempotency.js";
 import type { EventBody, SurfaceAuthor, SurfaceFacts } from "../storage/store.js";
 
-export const SURFACE_KINDS = ["text", "link", "diagram", "connector", "file", "image", "html", "shape", "frame", "widget"] as const satisfies readonly SurfaceKind[];
+export const SURFACE_KINDS = ["text", "link", "diagram", "connector", "file", "image", "html", "shape", "frame", "widget", "board"] as const satisfies readonly SurfaceKind[];
 
 // ponytail: ceilings, not tuned. 1,000 is a courtesy bound (ADR 0015); a read is a window of `SURFACE_PAGE`,
 // so the cap no longer sizes a response. 8,000 is the scribe spec's 4,000 doubled, for a body read on demand
@@ -356,6 +356,12 @@ export function normalizeSurfaceWrite(
         } catch {
           return refuse("a widget's body is its config, as JSON text");
         }
+      }
+    } else if (v.kind === "board") {
+      // A board is a view of the room's tasks (ADR 0054): a place and a size, and none of the tasks themselves.
+      if (v.body) return refuse("a board has no body; its cards are the room's tasks, moved with bellman_task");
+      if (!v.placement || v.placement.w === undefined || v.placement.h === undefined) {
+        return refuse("a board needs placement { x, y, w, h }");
       }
     } else if (!v.body) {
       return refuse("needs a body");

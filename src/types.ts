@@ -875,9 +875,10 @@ export interface SavedPreset {
  * its validator. `file` and `image` (#183) reference a blob; `html` (#185) is
  * a page inline in body or a blob, never both; `shape` (#197) is a few numbers
  * the canvas draws, with its own field and no body; `frame` is a titled rectangle
- * that names a region of the canvas and, in the order it was written, a step of the path.
+ * that names a region of the canvas and, in the order it was written, a step of the path; `board` (ADR 0054) is
+ * where the room's tasks are drawn, in a column for each state, and holds none of them.
  */
-export type SurfaceKind = "text" | "link" | "diagram" | "connector" | "file" | "image" | "html" | "shape" | "frame" | "widget";
+export type SurfaceKind = "text" | "link" | "diagram" | "connector" | "file" | "image" | "html" | "shape" | "frame" | "widget" | "board";
 
 /** Where a widget runs (surface widget and batch spec, D3). A local-only widget is never written to a room, so it has no value here. */
 export type WidgetLocality = "shared" | "credential_bound" | "local_with_remote_input" | "proximity_collaborative";

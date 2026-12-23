@@ -55,6 +55,10 @@ Account, org and operator routes:
   session only (403 `dash_session_required` to a bearer, the CSRF check), only `approved` and `result` reach the event,
   404 for a seat that is not the caller's, 400 for a decision (voted on, never answered), and the operation's refusals
   through `STATUS`; 200 `{cursor, room_members, applied?}` [src/http/answer.ts:answerRoutes]
+- `taskRoutes` (ADR 0054): `GET /rooms/:id/tasks?member_id=` `{tasks}`, bearer or cookie; `POST /rooms/:id/tasks/:task?member_id=`
+  `{op, text?, pass?}` one move through `moveTask`, dash session only (403 `dash_session_required` to a bearer, the CSRF
+  check), 404 for a seat that is not the caller's, the operation's refusals through `STATUS`; 200 `{task, overlaps?}`
+  [src/http/tasks.ts:taskRoutes]
 - `meRoutes`: `GET /me/rooms` returns `{rooms: liveRooms(...)}`; `GET /me/memory` returns the account's `HomeSettings`
   (`{capture, paused}`) to a bearer or a cookie, `PUT /me/memory` `{capture?, paused?}` (at least one, no other key,
   else 400) merges into it [src/http/me.ts:meRoutes]

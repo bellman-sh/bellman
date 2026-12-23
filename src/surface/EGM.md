@@ -17,6 +17,7 @@ and topic-room proposals. Runtime-free, imported by both stores, the tools and t
 - Surface: 1,000 items `[src/surface/surface.ts:MAX_SURFACE_ITEMS]` (enforced in `[src/room/rooms.ts:checkAgainstFacts]` as a
   read-then-write courtesy bound), 100 frames `[src/surface/frames.ts:MAX_FRAMES]`, batches of 1 to 100
   `[src/surface/surface.ts:MAX_SURFACE_BATCH]`, bodies of 8,000 characters.
+- A `board` (ADR 0054) stores a place and a size and no task: a viewer reads the tasks with `bellman_task`.
 
 ## Verification
 

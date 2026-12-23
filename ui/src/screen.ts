@@ -15,7 +15,7 @@ export type Screen =
   | { kind: "error"; text: string }
   | { kind: "none"; text: string };
 
-const firstText = (r: ToolOutcome): string | undefined =>
+export const firstText = (r: ToolOutcome): string | undefined =>
   r.content?.find((c) => c.type === "text" && typeof c.text === "string")?.text;
 
 /** Which screen a result is (spec D10, canvas spec D4): a connect preview, a room card, a rooms listing, a surface, or text. */

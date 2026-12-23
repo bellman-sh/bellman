@@ -7,7 +7,9 @@
  * Reads: the monitor's is only ever bellman_rooms (spec D3): through the
  * bridge, a bellman_sync from here would count as the agent having seen the
  * events it returned, and they would never reach it. The canvas's is only ever
- * bellman_surface (canvas spec D1). One read per key is in flight at a time, so
+ * bellman_surface (canvas spec D1), and bellman_task's list beside it when the
+ * surface holds a board (ADR 0054). The one write is a card moved on a board,
+ * a bellman_task call a person made by hand. One read per key is in flight at a time, so
  * the timer and a button cannot start a second while one is running.
  *
  * Navigation: every result the host delivers, and every read a person starts
@@ -19,9 +21,9 @@ import { createCanvas, type Canvas } from "./canvas.js";
 import { renderCard } from "./card.js";
 import { renderJoin, verdictMessage, type Delivery } from "./join.js";
 import { renderMonitor } from "./monitor.js";
-import { pickScreen, type ToolOutcome } from "./screen.js";
-import { el } from "./shared.js";
-import type { SurfaceResult } from "./types.js";
+import { firstText, pickScreen, type ToolOutcome } from "./screen.js";
+import { el, text } from "./shared.js";
+import type { Seat, SurfaceResult, TaskWire } from "./types.js";
 
 /** How often the monitor re-reads bellman_rooms, and the canvas bellman_surface, while the page is visible. */
 export const POLL_MS = 15_000;
@@ -57,9 +59,13 @@ export function createPage(deps: PageDeps): Page {
   const pollMs = deps.pollMs ?? POLL_MS;
   const visible = deps.visible ?? (() => document.visibilityState === "visible");
   let current: Current = null;
+  /** The reader's seats in the room on the canvas, as its last read named them. */
+  let seats: readonly Seat[] = [];
   let timer: number | undefined;
   let generation = 0;
   const inFlight = new Map<string, Promise<void>>();
+  /** Bumped by every read of the tasks and every move, so an answer from before either is dropped. */
+  let taskReads = 0;
 
   const show = (node: HTMLElement): void => root.replaceChildren(node);
 
@@ -109,25 +115,65 @@ export function createPage(deps: PageDeps): Page {
   const surface = (sessionId: string, opts: { user?: boolean } = {}): Promise<void> =>
     read(sessionId, "bellman_surface", { session_id: sessionId }, opts.user ?? false);
 
+  /** The tasks a canvas's boards show, read as any one of the reader's seats: every seat reads the same list. */
+  async function readTasks(sessionId: string, canvas: Canvas, seats: readonly Seat[]): Promise<void> {
+    const mine = ++taskReads;
+    const fresh = () => mine === taskReads && current?.kind === "canvas" && current.canvas === canvas;
+    try {
+      const r = await deps.callTool("bellman_task", { session_id: sessionId, member_id: seats[0].member_id, op: "list" });
+      if (!fresh()) return;
+      const tasks = (r.structuredContent as { tasks?: TaskWire[] } | undefined)?.tasks;
+      if (r.isError || !Array.isArray(tasks)) canvas.tasksError(`Tasks not read: ${firstText(r) ?? "the call failed."}`);
+      else canvas.tasks(tasks, seats);
+    } catch (err) {
+      if (fresh()) canvas.tasksError(`Tasks not read: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** After a surface is drawn: its boards' tasks, when it has a board and the reader a seat to read them as. */
+  function tasksFor(data: SurfaceResult, canvas: Canvas): void {
+    if (!canvas.hasBoard()) return;
+    // bellman_confirm's result names no seats, so the surface is read once more for them.
+    if (data.your_seats === undefined) void surface(data.session_id);
+    else if (data.your_seats.length === 0) canvas.tasksError("Only a member still in the room reads its tasks.");
+    else void readTasks(data.session_id, canvas, data.your_seats);
+  }
+
   async function showCanvas(data: SurfaceResult, mine: number): Promise<void> {
     const nested = await deps.nestedFrames;
     if (mine !== generation) return;
     if (current?.kind === "canvas" && current.sessionId === data.session_id) {
       current.canvas.update(data);
       if (!current.canvas.root.isConnected) show(current.canvas.root);
+      seats = data.your_seats ?? seats;
+      tasksFor(data, current.canvas);
       return;
     }
-    const canvas = createCanvas(data, {
+    seats = data.your_seats ?? [];
+    const canvas: Canvas = createCanvas(data, {
       nested,
       onRefresh: () => void surface(data.session_id, { user: true }),
       onRooms: () => void rooms({ user: true }),
       openLink: deps.openLink,
+      moveTask: async (task, seat, move, words) => {
+        taskReads++;
+        const r = await deps.callTool("bellman_task", {
+          session_id: data.session_id, member_id: seat.member_id, op: move.op, id: task.id,
+          ...(words ? { text: words } : {}), ...(move.pass === undefined ? {} : { pass: move.pass }),
+        });
+        // Read again either way: a refusal is often a card someone else has moved.
+        await readTasks(data.session_id, canvas, seats);
+        if (r.isError) return firstText(r) ?? "The move was refused.";
+        const overlaps = (r.structuredContent as { overlaps?: TaskWire[] } | undefined)?.overlaps ?? [];
+        return overlaps.length === 0 ? null : `Also working in those files: ${overlaps.map((o) => text(o.task.data.title)).join(", ")}.`;
+      },
     });
     current = { kind: "canvas", sessionId: data.session_id, canvas };
     show(canvas.root);
     // The first draw fits (canvas spec D6): the viewport has a size only now that it is in the document.
     canvas.fit();
     startPolling();
+    tasksFor(data, canvas);
   }
 
   function render(result: ToolOutcome, navigation: boolean): void {

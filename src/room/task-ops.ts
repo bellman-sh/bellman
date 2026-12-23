@@ -23,6 +23,17 @@ const read = (row: FsRow): TaskRead | null => {
 
 const NO_TASK = "no such task.";
 
+/**
+ * Whether this seat keeps the room's plan: `write_surface` on a role `writes` does not narrow (ADR 0050). Such a
+ * seat creates tasks, parks them and puts them back.
+ */
+async function gatePlan(store: BellmanStore, sessionId: string, me: Member): Promise<RoomResult<true>> {
+  const session = await store.getSession(sessionId);
+  if (!session) return refuse("not_found", "session not found or closed.");
+  const denied = denyVerb(session, me, "write_surface") ?? denySurfaceWrite(session, me);
+  return denied ? refuse("forbidden", denied) : succeed(true);
+}
+
 /** Every live task in the room, in id order. */
 export async function listTasks(store: BellmanStore, actor: Identity, sessionId: string, memberId: string): Promise<RoomResult<TaskRead[]>> {
   const out: TaskRead[] = [];
@@ -78,10 +89,8 @@ async function put(
 export async function createTask(store: BellmanStore, actor: Identity, sessionId: string, memberId: string, brief: TaskBrief): Promise<RoomResult<TaskRead>> {
   const who = await seat(store, actor, sessionId, memberId);
   if (!who.ok) return who;
-  const session = await store.getSession(sessionId);
-  if (!session) return refuse("not_found", "session not found or closed.");
-  const denied = denyVerb(session, who.value.me, "write_surface") ?? denySurfaceWrite(session, who.value.me);
-  if (denied) return refuse("forbidden", denied);
+  const plan = await gatePlan(store, sessionId, who.value.me);
+  if (!plan.ok) return plan;
   const all = await listTasks(store, actor, sessionId, memberId);
   if (!all.ok) return all;
   if (all.value.length >= MAX_TASKS) return refuse("too_large", `too_large: a room holds at most ${MAX_TASKS} tasks. Delete finished ones first.`);
@@ -112,7 +121,10 @@ export async function claimTask(
   return succeed({ claimed: w.value, overlaps });
 }
 
-/** The owner gives a claimed task back, or says it is done with the evidence a verifier will check. */
+/**
+ * The owner gives a claimed task back, or says it is done with the evidence a verifier will check. A parked task has
+ * no owner: releasing it puts it back to open, for a seat that keeps the plan (`parkTask`).
+ */
 export async function finishTask(
   store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string,
   to: { op: "done"; evidence: string } | { op: "release" },
@@ -122,6 +134,11 @@ export async function finishTask(
   const t = await readTask(store, actor, sessionId, memberId, id);
   if (!t.ok) return t;
   const { task } = t.value;
+  if (to.op === "release" && task.state === "parked") {
+    const plan = await gatePlan(store, sessionId, who.value.me);
+    if (!plan.ok) return plan;
+    return put(store, actor, sessionId, memberId, { ...task, state: "open", note: null }, t.value.rev, "write_surface");
+  }
   if (task.state !== "claimed" || task.owner?.member_id !== memberId) {
     return refuse("forbidden", `forbidden: only the seat that claimed task ${id} can ${to.op} it, while it is claimed.`);
   }
@@ -129,6 +146,25 @@ export async function finishTask(
     ? { ...task, state: "done", evidence: to.evidence }
     : { ...task, state: "open", owner: null, evidence: null };
   return put(store, actor, sessionId, memberId, next, t.value.rev, "send");
+}
+
+/**
+ * Set a task aside (ADR 0054): any task not yet verified, by a seat that keeps the plan. It loses its owner and its
+ * evidence, so a seat still working on it is refused at `done`, and the note says why it was parked.
+ */
+export async function parkTask(
+  store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string, note: string | undefined,
+): Promise<RoomResult<TaskRead>> {
+  const who = await seat(store, actor, sessionId, memberId);
+  if (!who.ok) return who;
+  const plan = await gatePlan(store, sessionId, who.value.me);
+  if (!plan.ok) return plan;
+  const t = await readTask(store, actor, sessionId, memberId, id);
+  if (!t.ok) return t;
+  const { task } = t.value;
+  if (task.state === "verified" || task.state === "parked") return refuse("conflict", `conflict: task ${id} is ${task.state}.`);
+  const next: Task = { ...task, state: "parked", owner: null, evidence: null, note: note ?? null };
+  return put(store, actor, sessionId, memberId, next, t.value.rev, "write_surface");
 }
 
 /**
@@ -152,4 +188,43 @@ export async function verifyTask(
     ? { ...task, state: "verified", verified_by: who.value.self, note: note ?? null }
     : { ...task, state: "claimed", note: note ?? "failed verification" };
   return put(store, actor, sessionId, memberId, next, t.value.rev, "verify");
+}
+
+/** The ops that move a task between states, and so between a board's columns. */
+export const TASK_MOVES = ["claim", "release", "done", "verify", "park"] as const;
+export type TaskMove = (typeof TASK_MOVES)[number];
+
+/** A task after a move; `overlaps` is a claim's alone. */
+export interface TaskMoved { task: TaskRead; overlaps?: { task: TaskRead; paths: string[] }[] }
+
+/**
+ * One move, its arguments checked: `bellman_task` and the dash's task route both come through here, so a card a
+ * person drags is held to the rules an agent's call is.
+ */
+export async function moveTask(
+  store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string,
+  move: { op: TaskMove; text?: string; pass?: boolean },
+): Promise<RoomResult<TaskMoved>> {
+  const { op, text, pass } = move;
+  const max = op === "done" ? 2000 : 1000;
+  if ((text?.length ?? 0) > max) return refuse("invalid", `text is at most ${max.toLocaleString("en-US")} characters.`);
+  const note = text?.trim() ? text : undefined;
+  let r: RoomResult<TaskRead>;
+  switch (op) {
+    case "claim": {
+      const c = await claimTask(store, actor, sessionId, memberId, id);
+      return c.ok ? succeed({ task: c.value.claimed, overlaps: c.value.overlaps }) : c;
+    }
+    case "done":
+      if (note === undefined) return refuse("invalid", "done needs text, the evidence.");
+      r = await finishTask(store, actor, sessionId, memberId, id, { op: "done", evidence: note });
+      break;
+    case "release": r = await finishTask(store, actor, sessionId, memberId, id, { op: "release" }); break;
+    case "park": r = await parkTask(store, actor, sessionId, memberId, id, note); break;
+    case "verify":
+      if (pass === undefined) return refuse("invalid", "verify needs pass.");
+      r = await verifyTask(store, actor, sessionId, memberId, id, pass, note);
+      break;
+  }
+  return r.ok ? succeed({ task: r.value }) : r;
 }

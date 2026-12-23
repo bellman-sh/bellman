@@ -12,6 +12,7 @@ import type { BellmanStore } from "./storage/store.js";
 import { activeMembers, sessionStatus } from "./room/rooms.js";
 import { heldName } from "./room/public-names.js";
 import { purgeDueAt } from "./room/retention.js";
+import type { TaskMoved, TaskRead } from "./room/task-ops.js";
 import { createdAtOf } from "./surface/surface.js";
 import type { StoredSession } from "./storage/stored-session.js";
 import { accountAliases } from "./public-event.js";
@@ -681,3 +682,12 @@ export function decisionShown(
     } : {}),
   };
 }
+
+/** A task on the wire (ADR 0052): its revision, and its content in an envelope from the seat that last wrote it. */
+export const taskView = (t: TaskRead) => ({ id: t.task.id, state: t.task.state, rev: t.rev, task: untrusted(t.writer, t.task) });
+
+/** A task after a move, with a claim's overlaps beside it. */
+export const movedView = (m: TaskMoved) => ({
+  task: taskView(m.task),
+  ...(m.overlaps ? { overlaps: m.overlaps.map((o) => ({ ...taskView(o.task), paths: o.paths })) } : {}),
+});

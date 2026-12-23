@@ -124,7 +124,7 @@ export interface RoomsResult {
 }
 
 /** The surface kinds the server knows today. A kind the page predates still renders, by name. */
-export type SurfaceKind = "text" | "link" | "diagram" | "connector" | "file" | "image" | "html" | "shape" | "frame" | "widget";
+export type SurfaceKind = "text" | "link" | "diagram" | "connector" | "file" | "image" | "html" | "shape" | "frame" | "widget" | "board";
 
 export interface Placement {
   x: number;
@@ -152,6 +152,22 @@ export interface SurfaceItemWire {
 export interface SurfaceBlock {
   cursor: number;
   items: Untrusted<SurfaceItemWire>[];
+}
+
+/** A task as bellman_task answers it (src/projections.ts, `taskView`): what a board draws as a card. */
+export interface TaskWire {
+  id: string;
+  state: string;
+  rev: number;
+  task: Untrusted<{
+    title: string;
+    task: string;
+    output: string;
+    done_when: string;
+    owner: { member_id: string; name: string } | null;
+    evidence: string | null;
+    note: string | null;
+  }>;
 }
 
 /** bellman_surface's structuredContent, and the part of bellman_confirm's the canvas reads. */

@@ -328,7 +328,7 @@ describe("renderMonitor", () => {
 describe("createCanvas", () => {
   const deps = (over: Partial<Parameters<typeof createCanvas>[1]> = {}) => {
     const opened: string[] = [];
-    return { opened, deps: { nested: true, onRefresh: () => {}, onRooms: () => {}, openLink: (url: string) => { opened.push(url); }, ...over } };
+    return { opened, deps: { nested: true, onRefresh: () => {}, onRooms: () => {}, openLink: (url: string) => { opened.push(url); }, moveTask: async () => null, ...over } };
   };
   const cards = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".item")];
   const card = (root: HTMLElement, title: string) => cards(root).find((c) => c.querySelector("h3")?.textContent === title)!;

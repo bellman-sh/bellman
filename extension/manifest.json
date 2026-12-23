@@ -126,7 +126,7 @@
     },
     {
       "name": "bellman_task",
-      "description": "The room's tasks: claim a brief, finish it with evidence, and verify others' work."
+      "description": "The room's tasks: claim a brief, finish it with evidence, verify others' work, or park it."
     },
     {
       "name": "bellman_memory",

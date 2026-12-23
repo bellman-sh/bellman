@@ -1,12 +1,14 @@
 /**
  * The canvas screen (canvas spec D5 to D8): the surface as cards on a
- * transformed layer, lines between them, and the controls. Read-only: every
- * button here reads again, opens a link through the host, or moves the view.
+ * transformed layer, lines between them, and the controls. The surface is
+ * read-only here: a button reads again, opens a link through the host, or moves
+ * the view. A board's cards are the room's tasks, and those move (board.ts).
  */
 import { artifactFrame } from "./artifact.js";
+import { createBoard, type Board, type BoardDeps } from "./board.js";
 import { borderPoint, centerOf, fit, layout, zoomAbout, type Box, type Line, type Transform } from "./canvas-layout.js";
 import { el, relative, seatsLine, text } from "./shared.js";
-import type { SurfaceItemWire, SurfaceResult, Untrusted } from "./types.js";
+import type { Seat, SurfaceItemWire, SurfaceResult, TaskWire, Untrusted } from "./types.js";
 
 export const DASH_ORIGIN = "https://dash.bellman.sh";
 /** The room's canvas page in the panel (`roomRoute` in dash's src/router.tsx). */
@@ -18,6 +20,8 @@ export interface CanvasDeps {
   onRefresh: () => void;
   onRooms: () => void;
   openLink: (url: string) => void;
+  /** A card moved on a board (ADR 0054). */
+  moveTask: BoardDeps["move"];
 }
 
 export interface Canvas {
@@ -28,6 +32,12 @@ export interface Canvas {
   fit(): void;
   /** A failed read, said on the status line; the next answer overwrites it. The screen stays. */
   error(message: string): void;
+  /** Whether a board is on the canvas, and so whether the room's tasks are worth reading. */
+  hasBoard(): boolean;
+  /** The room's tasks as just read, for every board here. */
+  tasks(tasks: readonly TaskWire[], seats: readonly Seat[]): void;
+  /** A failed read of the tasks, said on the boards. */
+  tasksError(message: string): void;
   transform(): Transform;
 }
 
@@ -61,7 +71,7 @@ function openInDash(sessionId: string, deps: CanvasDeps): HTMLButtonElement {
 const kindClass = (kind: string): string => (/^[a-z]{1,16}$/.test(kind) ? kind : "other");
 
 /** One card. The header is the envelope's, never the body's (spec, Trust). */
-function renderCard(e: Untrusted<SurfaceItemWire>, box: Box, sessionId: string, deps: CanvasDeps, now: number, signal: AbortSignal): HTMLElement {
+function renderCard(e: Untrusted<SurfaceItemWire>, box: Box, sessionId: string, deps: CanvasDeps, now: number, signal: AbortSignal, board: (key: string) => Board): HTMLElement {
   const item = e.data;
   const card = el("article", { class: `item kind-${kindClass(item.kind)}` });
   card.style.left = `${box.x}px`;
@@ -109,6 +119,11 @@ function renderCard(e: Untrusted<SurfaceItemWire>, box: Box, sessionId: string, 
       card.append(el("p", { class: "muted" }, `${text(w.plugin)} · ${text(owner)}`), openInDash(sessionId, deps));
       break;
     }
+    case "board":
+      // Its own height and not a least one: the columns scroll inside it.
+      card.style.height = `${box.h}px`;
+      card.append(board(item.key).root);
+      break;
     default:
       card.append(el("p", { class: "muted" }, `${text(item.kind)} item`));
   }
@@ -158,6 +173,18 @@ export function createCanvas(first: SurfaceResult, deps: CanvasDeps, now = Date.
   let boxes: Box[] = [];
   /** The listeners of the frames on screen; aborted on every redraw, so none outlives its frame. */
   let frames = new AbortController();
+  /** One board per key, kept across redraws so a move half filled in outlives a change elsewhere on the surface. */
+  let boards = new Map<string, Board>();
+  let read: { tasks: readonly TaskWire[]; seats: readonly Seat[] } | null = null;
+  const boardAt = (key: string): Board => {
+    let b = boards.get(key);
+    if (!b) {
+      b = createBoard({ move: deps.moveTask });
+      if (read) b.update(read.tasks, read.seats);
+      boards.set(key, b);
+    }
+    return b;
+  };
   const layer = el("div", { class: "layer" });
   const viewport = el("div", { class: "viewport", tabindex: "0", "aria-label": "Surface canvas" }, layer);
   const status = el("p", { class: "muted", role: "status" });
@@ -230,10 +257,11 @@ export function createCanvas(first: SurfaceResult, deps: CanvasDeps, now = Date.
     const had = boxes.length;
     const { boxes: next, lines } = layout(items);
     boxes = next;
+    boards = new Map([...boards].filter(([key]) => items.some((e) => e.data.key === key && e.data.kind === "board")));
     const byKey = new Map(items.map((e) => [e.data.key, e] as const));
     frames.abort();
     frames = new AbortController();
-    layer.replaceChildren(renderLines(lines), ...boxes.map((b) => renderCard(byKey.get(b.key)!, b, r.session_id, deps, at, frames.signal)));
+    layer.replaceChildren(renderLines(lines), ...boxes.map((b) => renderCard(byKey.get(b.key)!, b, r.session_id, deps, at, frames.signal, boardAt)));
     drawn = cursor;
     if (had === 0) setT(fit(boxes, dims()));
   };
@@ -249,6 +277,12 @@ export function createCanvas(first: SurfaceResult, deps: CanvasDeps, now = Date.
     update,
     fit: () => setT(fit(boxes, dims())),
     error: (message) => { status.textContent = message; },
+    hasBoard: () => boards.size > 0,
+    tasks: (tasks, seats) => {
+      read = { tasks, seats };
+      for (const b of boards.values()) b.update(tasks, seats);
+    },
+    tasksError: (message) => { for (const b of boards.values()) b.error(message); },
     transform: () => t,
   };
 }

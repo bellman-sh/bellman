@@ -2484,7 +2484,7 @@ treat these as plus or minus ten percent:
 
 | | Tokens | When |
 |---|---|---|
-| Tool definitions | **~11,824** | every request, whether or not you are in a room |
+| Tool definitions | **~11,838** | every request, whether or not you are in a room |
 | Creating a room | ~430 | once |
 | Joining a room | ~1,640 | once — `connect` 746 plus `confirm` 893, each plus the room's instructions when set (#414: at most 8 KiB, about 2,100); the `confirm` reply itself is at most 24,000 characters (ADR 0047 decision 9) |
 | Receiving a message | ~220 | each |
@@ -2523,6 +2523,8 @@ decision recorded here, not a side effect of a merge.
 | A role's `seats` (`bellman_start`, `bellman_connect`) | +64 | 11,785 | (ADR 0051) |
 | Room for tasks: `bellman_start`'s room block points at `bellman_connect`'s, and repeated or loose sentences cut from `bellman_send`, `bellman_connect`, `bellman_confirm`, `bellman_surface`, `bellman_rooms`; net of the `verify` verb | −294 | 11,491 | (ADR 0052) |
 | `bellman_task`: tasks, claims, the overlap warning and verify | +333 | 11,824 | (ADR 0052) |
+| Surface `board` kind (`bellman_send`), net of five loose sentences cut from the same tool | −8 | 11,816 | (ADR 0054) |
+| `bellman_task`'s `park` op and `parked` state | +22 | 11,838 | (ADR 0054) |
 | **Ceiling** | +1,500 | **11,840** | #416 |
 
 Each row is main measured at its merge against main at the merge before. A row is the PR that changed the

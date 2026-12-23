@@ -36,6 +36,8 @@ calling tools, and it renders every peer string as text.
   the surface canvas: cards, SVG connector lines, zoom, pan and fit, Rooms and
   Refresh controls, and an open-in-dash link to
   `https://dash.bellman.sh/rooms/{id}`.
+- `[board.ts:createBoard, moveFor, seatsFor, COLUMNS]` a `board` item's columns of tasks (ADR 0054): drag a card, or
+  choose in its Move list, and one `bellman_task` move goes out as a seat of the reader's.
 - `[canvas-layout.ts:GRID, ZOOM, FIT_MARGIN, gridSlot, layout, centerOf, borderPoint, clampZoom, fit, zoomAbout]`
   pure layout math with no DOM.
 - `[artifact.ts:artifactFrame, probeNestedFrames, fromFrame, clampHeight, FRAME_SANDBOX, MIN_FRAME_HEIGHT, MAX_FRAME_HEIGHT, PROBE_TIMEOUT_MS, OPAQUE_ORIGIN, REPORT_HEIGHT]`
@@ -49,11 +51,13 @@ calling tools, and it renders every peer string as text.
 
 ## Invariants
 
-- The page calls exactly two server tools, `bellman_rooms` and `bellman_surface`
-  (`[page.ts:rooms,surface]`), and never `bellman_sync`: through the bridge, a
+- The page calls three server tools, `bellman_rooms`, `bellman_surface` and, for a surface with a board,
+  `bellman_task` (`[page.ts:rooms,surface,readTasks]`), and never `bellman_sync`: through the bridge, a
   sync from the page would count as the agent having read those events, and they
   would never reach it (`[page.ts:header]`). A new screen that needs data calls a
   tool, never `bellman_sync`.
+- The page's one write is a task move a person made by hand on a board. The server decides it; the board redraws from
+  the list read after it, never from the drop (`[page.ts:showCanvas]`). A task list read before a move is dropped.
 - Screen choice reads `structuredContent` in a fixed order (`[screen.ts:pickScreen]`):
   `isError` first, then `connect_token` (join), `join_code` with `session_id`
   (card), `rooms` (monitor), `surface` (canvas), else the first text content.

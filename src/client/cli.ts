@@ -5,6 +5,8 @@
  *   bellman feature-request [words...]   open the feature-request form on GitHub, the words as its title
  *   bellman update [--check]             install the latest release from npm; --check only reports
  *   bellman crew [room] [--seats ...]    start a team: a team room and a Claude Code session per seat (src/client/crew.ts)
+ *   bellman factory [room] --check ...   start a software factory: a lead, and an unattended builder and verifier (crew.ts)
+ *   bellman work <role> --check ...      hold one unattended seat and work the room's tasks (src/client/work.ts)
  *   bellman program add|remove ...       a key for a program to post and read in one room (src/client/program.ts)
  *   bellman doctor                       what Claude Code here runs of Bellman, and the fix for each thing off (src/client/doctor.ts)
  *   bellman version | help
@@ -15,15 +17,17 @@
  * entry point, which is what keeps an import from a test inert.
  */
 import { spawn, spawnSync, type SpawnOptions } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { crew, type CrewDeps } from "./crew.js";
+import { crew, factory, type CrewDeps } from "./crew.js";
 import { askDoor, doctor, type DoctorDeps } from "./doctor.js";
 import { doorRoot } from "./door.js";
+import { killRunning, runCommand } from "./run-command.js";
 import { program, type ProgramDeps } from "./program.js";
 import { compareVersions, VERSION } from "./version.js";
+import { work, type WorkDeps } from "./work.js";
 
 const PACKAGE = "@bellman-sh/mcp-server";
 const FEATURE_FORM = "https://github.com/bellman-sh/bellman/issues/new?template=feature_request.yml";
@@ -38,6 +42,8 @@ const USAGE = [
   "  feature-request [words...]  open the feature-request form on GitHub; the words become its title",
   "  update [--check]            install the latest release from npm; --check only reports",
   "  crew [room] [--seats ...]   start a team: a team room, and a Claude Code session per seat in tmux",
+  "  factory [room] --check ...  start a software factory: a lead, and an unattended builder and verifier",
+  "  work <role> --check ...     hold one unattended seat and work the room's tasks",
   "  program add|remove ...      give a program a seat and a key in one private room, or take them away",
   "  doctor                      say what Claude Code here runs of Bellman, and how to fix what is off",
   "  version                     print the installed version (also --version, -v)",
@@ -100,6 +106,8 @@ export interface CliDeps {
   err(line: string): void;
   /** What `crew` needs (src/client/crew.ts); absent, the command is refused. */
   crew?: CrewDeps;
+  /** What `work` needs (src/client/work.ts); absent, the command is refused. */
+  work?: WorkDeps;
   /** What `program` needs (src/client/program.ts); absent, the command is refused. */
   program?: ProgramDeps;
   /** What `doctor` reads beyond the above (src/client/doctor.ts). */
@@ -128,6 +136,12 @@ export async function run(argv: string[], deps: CliDeps): Promise<number> {
     case "crew":
       if (!deps.crew) return usageError("crew is not available here", deps);
       return crew(args, deps.crew);
+    case "factory":
+      if (!deps.crew) return usageError("factory is not available here", deps);
+      return factory(args, deps.crew);
+    case "work":
+      if (!deps.work) return usageError("work is not available here", deps);
+      return work(args, deps.work);
     case "program":
       if (!deps.program) return usageError("program is not available here", deps);
       return program(args, deps.program);
@@ -282,6 +296,14 @@ function runSync(command: string, args: string[], stdio: "pipe" | "inherit"): { 
   return { status: done.status, stdout: done.stdout ?? "" };
 }
 
+/** Connects as the signed-in user, or with BELLMAN_KEY. Loaded on use: no other command needs the MCP client or the sign-in. */
+async function connectBellman() {
+  const url = process.env.BELLMAN_URL ?? "https://mcp.bellman.sh/mcp";
+  const key = process.env.BELLMAN_KEY;
+  if (key) return (await import("./bridge.js")).connectRemote(url, key);
+  return (await import("./signin.js")).connectSignedIn({ serverUrl: url, log: (line) => console.error(line) });
+}
+
 function realDeps(): CliDeps {
   return {
     version: VERSION,
@@ -300,16 +322,34 @@ function realDeps(): CliDeps {
     out: (line) => console.log(line),
     err: (line) => console.error(line),
     crew: {
-      // Loaded on use: the MCP client and the sign-in are not needed by any other command.
-      connect: async () => {
-        const url = process.env.BELLMAN_URL ?? "https://mcp.bellman.sh/mcp";
-        const key = process.env.BELLMAN_KEY;
-        if (key) return (await import("./bridge.js")).connectRemote(url, key);
-        return (await import("./signin.js")).connectSignedIn({ serverUrl: url, log: (line) => console.error(line) });
-      },
+      connect: connectBellman,
       exec: (command, args) => runSync(command, args, "pipe"),
       cwd: process.cwd(),
       now: () => Date.now(),
+      out: (line) => console.log(line),
+      err: (line) => console.error(line),
+    },
+    work: {
+      connect: connectBellman,
+      run: runCommand,
+      readText: (path) => {
+        try {
+          return readFileSync(path, "utf8");
+        } catch {
+          return null;
+        }
+      },
+      writeText: (path, text) => {
+        mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+        writeFileSync(path, text, { mode: 0o600 });
+      },
+      joinCode: process.env.BELLMAN_JOIN_CODE,
+      cwd: process.cwd(),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      every: (ms, tick) => {
+        const timer = setInterval(tick, ms);
+        return () => clearInterval(timer);
+      },
       out: (line) => console.log(line),
       err: (line) => console.error(line),
     },
@@ -380,6 +420,12 @@ function isEntryPoint(): boolean {
 }
 
 if (isEntryPoint()) {
+  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]] as const) {
+    process.on(signal, () => {
+      killRunning();
+      process.exit(code);
+    });
+  }
   // The exit code is set, not exited with, so output still buffered for a pipe is written first.
   void run(process.argv.slice(2), realDeps()).then((code) => {
     process.exitCode = code;

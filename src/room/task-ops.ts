@@ -95,7 +95,7 @@ export async function createTask(store: BellmanStore, actor: Identity, sessionId
   if (!all.ok) return all;
   if (all.value.length >= MAX_TASKS) return refuse("too_large", `too_large: a room holds at most ${MAX_TASKS} tasks. Delete finished ones first.`);
   const id = `t-${Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
-  const task = newTask(id, brief);
+  const task = newTask(id, brief, who.value.self);
   if (typeof task === "string") return refuse("invalid", `invalid: ${task}.`);
   return put(store, actor, sessionId, memberId, task, undefined, "write_surface");
 }

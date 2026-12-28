@@ -48,6 +48,9 @@ export const isHostMember = (m: Pick<Member, "userId">): boolean => m.userId ===
  */
 export const HOST_LABEL = "host@bellman";
 
+/** A seat a program holds with a key of its own (ADR 0055). */
+export const isProgram = (m: Pick<Member, "programKeyHash">): boolean => m.programKeyHash !== undefined;
+
 /**
  * A member still in the room who is a person and not the hosted seat (hosted seat
  * spec, D5). The host does not vouch for a room, so whether a room is empty, when it
@@ -166,7 +169,7 @@ export const NO_SOCKETS: ReadonlySet<string> = new Set();
  * program reports it.
  */
 export const asked = (s: StoredSession, m: Member): boolean =>
-  isActiveMember(m) && mustReport(s.manifest, m.roomRole);
+  isActiveMember(m) && !isProgram(m) && mustReport(s.manifest, m.roomRole);
 
 /**
  * The roster with one member's report stamp moved forward to `at`, or null when
@@ -397,7 +400,8 @@ export function seatVictims(
   // Longest-quiet first: if only one seat has to go, it is the one whose member
   // has been gone longest.
   const victims = active
-    .filter((m) => !isHostMember(m) && lastSeen(m) < staleBefore && !connected.has(m.memberId))
+    // A program's seat is never taken: a development build is off for days, and losing the seat would end its key.
+    .filter((m) => !isHostMember(m) && !isProgram(m) && lastSeen(m) < staleBefore && !connected.has(m.memberId))
     .sort((a, b) => lastSeen(a) - lastSeen(b))
     .slice(0, needed);
   return victims.length < needed ? null : victims;

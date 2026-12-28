@@ -55,7 +55,8 @@ into the mod.
 - `[src/client/signin.ts:connectSignedIn]` browser OAuth with PKCE on a loopback callback (`CALLBACK_PORTS` 51004-51008);
   `[src/client/signin.ts:signedInAs]`. `[src/client/credentials.ts]` the credential file (`readServer`, `writeServer`,
   `acquireLock`, `busCredentials`).
-- `[src/client/cli.ts:run]` the `bellman` command: `help`, `version`, `feature-request`, `update [--check]`, `doctor`, `crew`.
+- `[src/client/cli.ts:run]` the `bellman` command: `help`, `version`, `feature-request`, `update [--check]`, `doctor`, `crew`, `program`.
+  `[src/client/program.ts:program]` adds or removes a program seat over HTTP and prints its key to the terminal (ADR 0055).
   `[src/client/doctor.ts:diagnose]` read-only checks with a fix command for each finding. `[src/client/crew.ts:crew]` starts a
   team (ADR 0053): a team room with an invite-only `launcher` seat, a code per role, a `claude` per seat in tmux (or printed
   commands), the builder in a git worktree; it leaves once every seat has joined, or after 15 minutes if any has, never while none has.

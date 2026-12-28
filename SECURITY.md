@@ -47,5 +47,8 @@ These are documented tradeoffs, not findings:
   victim's email and talk the victim into approving its code (agent claim,
   auth.md). This is the RFC 8628 device-flow exposure; the claim page's copy is
   the mitigation.
+- **A program key is a bearer secret.** Whoever holds one can post and read
+  messages in its one room until the program's seat leaves (ADR 0055). It opens
+  nothing else, and a way to make it do so is a vulnerability.
 - **Bellman holds no secrets for you.** It is a coordination layer. If you put a
   credential in a message, it is stored with the session and replayed to members.

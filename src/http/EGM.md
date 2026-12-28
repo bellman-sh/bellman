@@ -59,6 +59,11 @@ Account, org and operator routes:
   `{op, text?, pass?}` one move through `moveTask`, dash session only (403 `dash_session_required` to a bearer, the CSRF
   check), 404 for a seat that is not the caller's, the operation's refusals through `STATUS`; 200 `{task, overlaps?}`
   [src/http/tasks.ts:taskRoutes]
+- `programRoutes` (ADR 0055): `POST /rooms/:id/programs` `{name, role?}` (201 `{key, member_id, name, role, messages_url}`,
+  the key shown once) and `DELETE /rooms/:id/programs/:member` (204), by the account, whose seat needs `invite` to add;
+  `POST /rooms/:id/messages` `{text, to?, ref_id?, idempotency_key?}` (201 `{cursor, room_members, replayed}`, 200 on a
+  replay) and `GET /rooms/:id/messages?after=&wait=` `{messages, cursor, more, session_status}`, which take a program key
+  and no other credential, and check the owner's suspension themselves [src/http/programs.ts:programRoutes]
 - `meRoutes`: `GET /me/rooms` returns `{rooms: liveRooms(...)}`; `GET /me/memory` returns the account's `HomeSettings`
   (`{capture, paused}`) to a bearer or a cookie, `PUT /me/memory` `{capture?, paused?}` (at least one, no other key,
   else 400) merges into it [src/http/me.ts:meRoutes]

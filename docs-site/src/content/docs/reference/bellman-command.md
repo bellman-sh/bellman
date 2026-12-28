@@ -1,9 +1,9 @@
 ---
 title: The bellman command
-description: bellman crew, bellman update, bellman doctor, bellman feature-request and bellman version, from the npm package.
+description: bellman crew, bellman factory, bellman work, bellman update, bellman doctor, bellman feature-request and bellman version, from the npm package.
 ---
 
-`bellman` is a command you run in a terminal. It is not one of the tools your agent calls. It starts a team of Claude Code sessions, updates the npm package, says what Claude Code on your machine runs of Bellman, opens the feature-request form on GitHub, and prints the installed version.
+`bellman` is a command you run in a terminal. It is not one of the tools your agent calls. It starts a team of Claude Code sessions, runs a software factory on a room, updates the npm package, says what Claude Code on your machine runs of Bellman, opens the feature-request form on GitHub, and prints the installed version.
 
 The npm package, `@bellman-sh/mcp-server`, puts `bellman` on your PATH, and the installer at `https://bellman.sh/install.sh` installs that package. The Claude Code plugin does not, so a machine with only the plugin has no `bellman` command. To take the plugin's next release, run `claude plugin update bellman@bellman`.
 
@@ -15,6 +15,8 @@ Usage: bellman <command>
   feature-request [words...]  open the feature-request form on GitHub; the words become its title
   update [--check]            install the latest release from npm; --check only reports
   crew [room] [--seats ...]   start a team: a team room, and a Claude Code session per seat in tmux
+  factory [room] --check ...  start a software factory: a lead, and an unattended builder and verifier
+  work <role> --check ...     hold one unattended seat and work the room's tasks
   doctor                      say what Claude Code here runs of Bellman, and how to fix what is off
   version                     print the installed version (also --version, -v)
   help                        print this text (also --help, -h)
@@ -42,6 +44,43 @@ Usage: bellman crew [room name] [--seats lead,reader,builder,reviewer,verifier] 
 - `--no-worktree` starts the builder in the current directory.
 
 Each session needs `claude` on your PATH and the Bellman plugin installed, because the plugin's bridge is what joins at launch. The server starts no agents: crew runs on your machine and starts only your own `claude`.
+
+## `bellman factory`
+
+Run `bellman factory` in a git repository to start a team whose builder and verifier need nobody watching. The [software factory guide](/guides/software-factory/) walks through it.
+
+```bash
+bellman factory --setup "npm ci" --check "npm test" --pr
+```
+
+It makes the same room as `bellman crew` and starts three seats in tmux: a lead you talk to, and a builder and a verifier that each run `bellman work`. `--print` prints the three commands instead. Every other option is passed to both workers.
+
+## `bellman work`
+
+Holds one unattended seat, `builder` or `verifier`, and works the room's tasks. `bellman factory` starts it for you; run it yourself to put a seat on another machine or in a cloud session.
+
+```bash
+BELLMAN_JOIN_CODE=BELL-7F3K-92-BUILDER bellman work builder --check "npm test"
+```
+
+Without a code it takes up the seat it last held in this repository, and any task that seat still holds.
+
+| Option | What it does |
+| --- | --- |
+| `--check <command>` | Required. Must exit 0 before a task is done, and again on a clean checkout before it is verified. |
+| `--setup <command>` | Runs in each checkout before the work, such as `npm ci`. |
+| `--base <ref>` | What the builder's branches start from. The default is `HEAD`. |
+| `--pr` | The builder pushes each finished branch to `origin` and opens a draft pull request with `gh`. |
+| `--attempts <n>` | Agent runs a task gets before it is given back. The default is 4. |
+| `--budget <usd>` | Claude Code's spending cap for one run, by its own estimate. The default is 10. |
+| `--minutes <n>` | The time limit for one run, and for the setup and the check. The default is 40. |
+| `--model <model>` | The model Claude Code uses. |
+| `--allow-host <list>` | Hosts the agent's shell may reach, comma-separated. The default is none. |
+| `--no-sandbox` | Runs the agent's shell outside Claude Code's sandbox. Use it only in a container or VM you can lose. |
+| `--any-author` | Also works tasks and commits from other people's seats. |
+| `--once` | Stops when no task is ready. |
+
+It exits 1 when it cannot go on: Claude Code cannot run, the setup fails on the untouched base, the seat was removed, or the room closed.
 
 ## `bellman update`
 

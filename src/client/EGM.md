@@ -55,10 +55,14 @@ into the mod.
 - `[src/client/signin.ts:connectSignedIn]` browser OAuth with PKCE on a loopback callback (`CALLBACK_PORTS` 51004-51008);
   `[src/client/signin.ts:signedInAs]`. `[src/client/credentials.ts]` the credential file (`readServer`, `writeServer`,
   `acquireLock`, `busCredentials`).
-- `[src/client/cli.ts:run]` the `bellman` command: `help`, `version`, `feature-request`, `update [--check]`, `doctor`, `crew`.
+- `[src/client/cli.ts:run]` the `bellman` command: `help`, `version`, `feature-request`, `update [--check]`, `doctor`, `crew`, `factory`, `work`.
   `[src/client/doctor.ts:diagnose]` read-only checks with a fix command for each finding. `[src/client/crew.ts:crew]` starts a
   team (ADR 0053): a team room with an invite-only `launcher` seat, a code per role, a `claude` per seat in tmux (or printed
   commands), the builder in a git worktree; it leaves once every seat has joined, or after 15 minutes if any has, never while none has.
+  `[src/client/crew.ts:factory]` starts the same room with an interactive lead and two `bellman work` seats (ADR 0056).
+- `[src/client/work.ts:work]` one unattended `builder` or `verifier` seat: claims or picks up a task, runs `claude -p` in a worktree of
+  its own, and decides the outcome from git and the operator's `--check`. `[src/client/work.ts:parseEvidence]` is the
+  commit, base and branch a builder files and a verifier checks out.
 
 ## Invariants
 
@@ -84,6 +88,10 @@ into the mod.
 - `[src/client/door-protocol.ts:cleanText]` strips escape sequences, controls and bidi characters before the mod draws a
   peer string; `[src/client/door-protocol.ts:lineOf]` reads an `action_response` from `approved` alone.
 
+- `[src/client/work.ts:Worker.ready]` works only tasks this account's seats wrote (and, verifying, built), unless `--any-author`; the
+  commands it runs come from the command line, never from the room. `[src/client/run-command.ts:commandEnv]` keeps Bellman's, GitHub's and
+  npm's tokens from the session, the setup and the check. Git runs with `core.hooksPath=/dev/null`.
+
 ## Side Effects
 
 - Client filesystem: credentials under `$XDG_CONFIG_HOME/bellman` or `~/.config/bellman` (`credentials.json`,
@@ -94,7 +102,9 @@ into the mod.
 - Client processes and network: a loopback HTTP listener on 127.0.0.1:51004-51008 and a detached browser launcher
   `[src/client/signin.ts:openBrowser]`; MCP over Streamable HTTP to `BELLMAN_URL` (default `https://mcp.bellman.sh/mcp`)
   `[src/client/channel.ts]`; WebSockets to `/ws` `[src/client/room-socket.ts:attempt]`; `ps` for parent pids `[src/client/inbox.ts:parentPid]`;
-  `npm` and `claude --version` from the CLI `[src/client/cli.ts:update]`, `[src/client/doctor.ts:diagnose]`; `git worktree add`, `tmux` and `claude` from `[src/client/crew.ts:crew]`.
+  `npm` and `claude --version` from the CLI `[src/client/cli.ts:update]`, `[src/client/doctor.ts:diagnose]`; `git worktree add`, `tmux` and `claude` from `[src/client/crew.ts:crew]`;
+  `git`, `sh -c <check>`, `claude -p` and, with `--pr`, `git push` and `gh pr create --draft` from `[src/client/work.ts:work]`, which keeps its seat
+  in `<git dir>/bellman/work-<role>.json` and its worktrees in `../<repo>-work/`.
 
 ## Verification
 

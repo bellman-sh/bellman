@@ -263,6 +263,8 @@ That puts four commands on your PATH: `bellman-channel` (the bridge Claude Code 
 
 - `bellman update` installs the latest release from npm (`--check` only reports; in a clone or as a project's dependency it prints the commands and runs none). Claude Code sessions already open keep the old bridge until you restart them.
 - `bellman crew [room] [--seats lead,reader,builder,reviewer,verifier]` starts a team on this machine. It makes a team room, mints a code for each seat, and starts a Claude Code session per seat in its own tmux window, with the builder in a git worktree of its own. Without tmux, or with `--print`, it prints a command for each seat instead. It holds an invite-only `launcher` seat until the seats have joined, then leaves. Each session needs the Bellman plugin to join at launch.
+- `bellman factory [room] --check <command>` starts a software factory in a git repository (ADR 0056): a lead you talk to, and a builder and a verifier that work the room's tasks unattended. Each task is built on a branch of its own and is done only when your check exits 0, then checked again on a clean checkout and judged against its brief. Nothing merges; `--pr` opens draft pull requests.
+- `bellman work <builder|verifier> --check <command>` holds one of those unattended seats, on any machine with `claude` and the repository.
 - `bellman doctor` says what Claude Code here runs of Bellman (which bridges, the plugin, the mod, the doors, the versions) and prints the command that fixes each thing that is off. It changes nothing.
 - `bellman feature-request [words…]` opens the feature-request form on GitHub with the words as its title, and prints the URL first for a machine with no browser.
 

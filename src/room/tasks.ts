@@ -43,6 +43,8 @@ export interface Task {
   repo: string | null;
   paths: string[];
   state: TaskState;
+  /** The seat that wrote the brief; null on a task from before it was kept. The server writes it, so a worker may trust it. */
+  created_by: TaskSeat | null;
   owner: TaskSeat | null;
   /** What the owner said proves it done. */
   evidence: string | null;
@@ -55,6 +57,7 @@ const StoredShape = z.object({
   id: z.string(), title: z.string(), task: z.string(), output: z.string(), done_when: z.string(),
   tools: z.string().nullable(), boundary: z.string().nullable(), repo: z.string().nullable(),
   paths: z.array(z.string()), state: z.enum(TASK_STATES),
+  created_by: z.object({ member_id: z.string(), name: z.string() }).nullable().default(null),
   owner: z.object({ member_id: z.string(), name: z.string() }).nullable(),
   evidence: z.string().nullable(), note: z.string().nullable(),
   verified_by: z.object({ member_id: z.string(), name: z.string() }).nullable(),
@@ -77,7 +80,7 @@ export function parseTask(content: string): Task | null {
 export const serializeTask = (t: Task): string => JSON.stringify(t, null, 2);
 
 /** A new task from a brief, its paths normalized; a string on a path that will not normalize. */
-export function newTask(id: string, b: TaskBrief): Task | string {
+export function newTask(id: string, b: TaskBrief, createdBy: TaskSeat | null = null): Task | string {
   const paths: string[] = [];
   for (const raw of b.paths ?? []) {
     const norm = normalizePath(raw.startsWith("/") ? raw : `/${raw}`);
@@ -87,7 +90,7 @@ export function newTask(id: string, b: TaskBrief): Task | string {
   return {
     id, title: b.title, task: b.task, output: b.output, done_when: b.done_when,
     tools: b.tools ?? null, boundary: b.boundary ?? null, repo: b.repo ?? null, paths,
-    state: "open", owner: null, evidence: null, note: null, verified_by: null,
+    state: "open", created_by: createdBy, owner: null, evidence: null, note: null, verified_by: null,
   };
 }
 

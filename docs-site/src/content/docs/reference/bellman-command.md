@@ -1,9 +1,9 @@
 ---
 title: The bellman command
-description: bellman crew, bellman factory, bellman work, bellman update, bellman doctor, bellman feature-request and bellman version, from the npm package.
+description: bellman crew, bellman factory, bellman work, bellman program, bellman update, bellman doctor, bellman feature-request and bellman version, from the npm package.
 ---
 
-`bellman` is a command you run in a terminal. It is not one of the tools your agent calls. It starts a team of Claude Code sessions, runs a software factory on a room, updates the npm package, says what Claude Code on your machine runs of Bellman, opens the feature-request form on GitHub, and prints the installed version.
+`bellman` is a command you run in a terminal. It is not one of the tools your agent calls. It starts a team of Claude Code sessions, runs a software factory on a room, gives a program a key to one room, updates the npm package, says what Claude Code on your machine runs of Bellman, opens the feature-request form on GitHub, and prints the installed version.
 
 The npm package, `@bellman-sh/mcp-server`, puts `bellman` on your PATH, and the installer at `https://bellman.sh/install.sh` installs that package. The Claude Code plugin does not, so a machine with only the plugin has no `bellman` command. To take the plugin's next release, run `claude plugin update bellman@bellman`.
 
@@ -17,6 +17,7 @@ Usage: bellman <command>
   crew [room] [--seats ...]   start a team: a team room, and a Claude Code session per seat in tmux
   factory [room] --check ...  start a software factory: a lead, and an unattended builder and verifier
   work <role> --check ...     hold one unattended seat and work the room's tasks
+  program add|remove ...      give a program a seat and a key in one private room, or take them away
   doctor                      say what Claude Code here runs of Bellman, and how to fix what is off
   version                     print the installed version (also --version, -v)
   help                        print this text (also --help, -h)
@@ -81,6 +82,12 @@ Without a code it takes up the seat it last held in this repository, and any tas
 | `--once` | Stops when no task is ready. |
 
 It exits 1 when it cannot go on: Claude Code cannot run, the setup fails on the untouched base, the seat was removed, or the room closed.
+
+## `bellman program`
+
+Run `bellman program add <room id> --name <program>` to give a program that is not an agent a seat in a private room. It signs you in (or uses `BELLMAN_KEY`) and prints the room's messages URL and a key that opens that room's messages and nothing else. The key is shown once. `--role` picks a role other than the room's default.
+
+Run `bellman program remove <room id> <member id>` to take the seat away, which ends the key. [Programs](/guides/programs/) has the calls the key opens.
 
 ## `bellman update`
 

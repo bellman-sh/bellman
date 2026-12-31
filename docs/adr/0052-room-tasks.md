@@ -24,6 +24,8 @@ whether someone else is already working in the same files.
    its tasks. `claim` needs `send` and an open task. `release` and `done` are the owner's, while claimed; `done` needs
    evidence. `verify` needs the new **`verify` verb** and a seat other than the owner; a pass marks the task verified,
    a fail returns it to its owner, claimed, with the note. The `team` preset gives `verify` to `verifier` alone.
+   *Added 2026-12-31:* a move may name the `rev` it is about, and a task at any other revision refuses it `stale`. A
+   verdict should: a check takes minutes, and without `rev` it lands on whatever evidence the task holds by then.
 4. **A claim warns of overlap and refuses nothing.** It returns every other `claimed` or `done` task on the same repo
    (either side naming none matches any) whose paths overlap, a path matching itself and anything under it. Two tasks
    may touch a file on purpose; the warning tells the claimer to check with the other owner first.

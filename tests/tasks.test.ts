@@ -124,6 +124,19 @@ describe("bellman_task in a team room", () => {
     expect((await lead({ op: "release", id })).data.task).toMatchObject({ state: "open", task: { data: { note: null } } });
   });
 
+  it("refuses a move about a revision the task has left, and takes one about the revision it is at", async () => {
+    const id = await make("x", []);
+    const claimed = await builder({ op: "claim", id, rev: 1 });
+    expect(claimed.isError, claimed.text).toBe(false);
+    const { rev } = claimed.data.task as { rev: number };
+    await lead({ op: "park", id, rev });
+    await lead({ op: "release", id });
+    expect((await builder({ op: "claim", id, rev: 1 })).text).toContain("stale");
+    expect((await builder({ op: "claim", id })).isError).toBe(false);
+    // The same seat holds it again, and what it did under the first claim is not this one's result.
+    expect((await builder({ op: "done", id, text: "from before", rev })).text).toContain("stale");
+  });
+
   it("gives one of two racing claims the task and the other stale", async () => {
     const id = await make("race", []);
     const [a, b] = await Promise.all([builder({ op: "claim", id }), lead({ op: "claim", id })]);

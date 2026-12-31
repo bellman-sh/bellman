@@ -174,6 +174,26 @@ or *peers*, where a peer is any other member rather than a counterpart.
   `src/client/inbox.ts`, which has no Node types there, and in `bellRows`' indexed access in `src/mod/view.ts`:
   those are expected. One in `mod/` is real.
 
+## Design checks (TLA+)
+
+The software factory's line, the room's tasks and the unattended workers that take them, is modelled in TLA+ in
+`tla/`. Read `tla/README.md` before you change how a task moves or what `bellman work` does between runs, or before
+you add anything else that several seats can change at once, or that retries, expires, bills or deletes.
+
+1. **Before you write code**, change the model first if your change adds a step, a state, a retry or a second actor,
+   and run `python3 tla/check.py design` until it exits 0. If it adds none of those, say so in one line and skip to 3.
+2. **Model what goes wrong**: a message lost on its way there or back, a worker killed at any point, two seats at the
+   same moment, a person who moves the task meanwhile.
+3. **After you write code**, run `./tla/record-steps.sh`, then `python3 tla/check.py trace --strict tla/*/steps/*.jsonl`.
+4. **If a check exits 1**, read `tla/<model>/out/feedback.md` and fix the model's actions or the code, never the check.
+   If it exits 2, it did not run, which is not a pass.
+5. **Never edit** `tla/*/*Props.tla`, `tla/*/*.cfg`, `tla/check.py` or `.github/workflows/tla.yml`. If a promise is
+   wrong or missing, stop and say which sentence should change and why. After three failed rounds on one promise, stop
+   and hand over the feedback file.
+
+In your report, give the last line of each check and the promises it covered. Never write "formally verified": say
+which promises were checked, on how many situations, and what the steps did not cover.
+
 ## Testing
 
 `tests/helpers/store-contract.ts` is the conformance suite every `BellmanStore`

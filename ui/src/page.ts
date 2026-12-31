@@ -158,7 +158,7 @@ export function createPage(deps: PageDeps): Page {
       moveTask: async (task, seat, move, words) => {
         taskReads++;
         const r = await deps.callTool("bellman_task", {
-          session_id: data.session_id, member_id: seat.member_id, op: move.op, id: task.id,
+          session_id: data.session_id, member_id: seat.member_id, op: move.op, id: task.id, rev: task.rev,
           ...(words ? { text: words } : {}), ...(move.pass === undefined ? {} : { pass: move.pass }),
         });
         // Read again either way: a refusal is often a card someone else has moved.

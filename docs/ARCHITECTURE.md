@@ -2489,7 +2489,7 @@ treat these as plus or minus ten percent:
 
 | | Tokens | When |
 |---|---|---|
-| Tool definitions | **~11,838** | every request, whether or not you are in a room |
+| Tool definitions | **~11,840** | every request, whether or not you are in a room |
 | Creating a room | ~430 | once |
 | Joining a room | ~1,640 | once — `connect` 746 plus `confirm` 893, each plus the room's instructions when set (#414: at most 8 KiB, about 2,100); the `confirm` reply itself is at most 24,000 characters (ADR 0047 decision 9) |
 | Receiving a message | ~220 | each |
@@ -2530,6 +2530,7 @@ decision recorded here, not a side effect of a merge.
 | `bellman_task`: tasks, claims, the overlap warning and verify | +333 | 11,824 | (ADR 0052) |
 | Surface `board` kind (`bellman_send`), net of five loose sentences cut from the same tool | −8 | 11,816 | (ADR 0054) |
 | `bellman_task`'s `park` op and `parked` state | +22 | 11,838 | (ADR 0054) |
+| `bellman_task`'s `rev`, the revision a verdict is about, net of words cut from the same tool | +2 | 11,840 | (ADR 0052, 3) |
 | **Ceiling** | +1,500 | **11,840** | #416 |
 
 Each row is main measured at its merge against main at the merge before. A row is the PR that changed the

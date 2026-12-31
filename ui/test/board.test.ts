@@ -170,7 +170,7 @@ describe("a board on the page", () => {
     submit(h.root, "not this month");
     await settle();
     expect(h.calls.map((c) => c.args.op)).toEqual(["list", "park", "list"]);
-    expect(h.calls[1].args).toEqual({ session_id: "qs_1", member_id: "m_lead", op: "park", id: "one", text: "not this month" });
+    expect(h.calls[1].args).toEqual({ session_id: "qs_1", member_id: "m_lead", op: "park", id: "one", rev: 1, text: "not this month" });
     expect(titles(h.root, "parked")).toEqual(["one"]);
   });
 

@@ -43,3 +43,5 @@ docs-site/.astro/
 
 # The types Claude Code lays beside a mod it hot-reloads (mod/tsconfig.json extends them).
 mod/.claude-plugin/types/
+tla/*/steps/
+tla/*/out/

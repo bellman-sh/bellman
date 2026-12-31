@@ -36,9 +36,12 @@ sign-in. The server still starts no agents (ARCHITECTURE §1).
 6. **Failure is bounded.** A task has `--attempts` runs, counted across reworks and restarts; then it goes back to open
    with the reason in the room, and that worker leaves it alone. Each run has a dollar cap and a time limit. When Claude
    Code itself cannot run (sign-in, rate limit, no sandbox), the worker stops, so one outage does not spend the queue.
-7. **People hold both ends.** In `bellman factory`, the lead is an interactive session told to create a task only once
+7. **A result is told until the room answers.** *Added 2026-12-31.* The worker keeps the move a run ended on beside its
+   seat, and tells it again after a dropped connection or a restart, so neither costs a second run. The move names the
+   revision the run was on, so a verdict lands only on the commit it judged. `tla/factory` models this.
+8. **People hold both ends.** In `bellman factory`, the lead is an interactive session told to create a task only once
    its human approves it. Nothing merges: `--pr` pushes a branch and opens a *draft* pull request.
-8. **`bellman factory --check <command>` starts it:** crew's room and launcher (ADR 0053), with an interactive lead, and
+9. **`bellman factory --check <command>` starts it:** crew's room and launcher (ADR 0053), with an interactive lead, and
    a builder and a verifier that are workers.
 
 ## Consequences

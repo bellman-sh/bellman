@@ -4,7 +4,7 @@
  * Every move runs `moveTask`, so a card a person drags is held to the rules an agent's `bellman_task` call is.
  *
  *   GET  /rooms/:id/tasks?member_id=                 every task in the room
- *   POST /rooms/:id/tasks/:task?member_id=  { op: claim | release | done | verify | park, text?, pass? }   one move
+ *   POST /rooms/:id/tasks/:task?member_id=  { op: claim | release | done | verify | park, text?, pass?, rev? }   one move
  *
  * Runtime-free, as rooms.ts: web Request in, Response out.
  */
@@ -22,7 +22,7 @@ const MAX_TASK_MOVE_BYTES = 16_000;
 
 const NOT_FOUND = "no such room, or no member of yours in it";
 
-const MoveShape = z.strictObject({ op: z.enum(TASK_MOVES), text: z.string().optional(), pass: z.boolean().optional() });
+const MoveShape = z.strictObject({ op: z.enum(TASK_MOVES), text: z.string().optional(), pass: z.boolean().optional(), rev: z.number().int().optional() });
 
 /** Dispatch one task route, or undefined when `path` is not one. */
 export async function taskRoutes(request: Request, url: URL, path: string, origin: string | undefined, deps: RoomRouteDeps): Promise<Response | undefined> {

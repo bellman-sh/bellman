@@ -77,6 +77,7 @@ describe("task routes", () => {
     // No seat here holds verify, so nobody drags a card past the gate.
     expect((await move(id, { op: "done", text: "CI green" }, { cookie: DEV_KEY.peer }, "m_peer"))!.status).toBe(200);
     expect(await json(await move(id, { op: "verify", pass: true }))).toEqual([403, expect.objectContaining({ error_description: expect.stringContaining("verify") })]);
+    expect(await json(await move(id, { op: "park", rev: 1 }))).toEqual([409, expect.objectContaining({ error: "stale" })]);
     expect(await json(await move(id, { op: "park", text: "on hold" }))).toEqual([200, expect.objectContaining({ task: expect.objectContaining({ state: "parked" }) })]);
   });
 

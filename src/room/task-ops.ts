@@ -52,12 +52,18 @@ export async function listTasks(store: BellmanStore, actor: Identity, sessionId:
   return succeed(out);
 }
 
-async function readTask(store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string): Promise<RoomResult<TaskRead>> {
+const moved = (id: string) => refuse("stale", `stale: task ${id} changed since you read it. Read it again and retry.`);
+
+/** The task as it is now; `rev` is the revision the caller acts on, and any other is `stale`. */
+async function readTask(
+  store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string, rev?: number,
+): Promise<RoomResult<TaskRead>> {
   if (!TASK_ID.test(id)) return refuse("not_found", NO_TASK);
   const row = await readFsFor(store, actor, sessionId, memberId, taskPath(id));
   if (!row.ok) return row.code === "not_found" ? refuse("not_found", NO_TASK) : row;
   const t = read(row.value);
-  return t ? succeed(t) : refuse("not_found", NO_TASK);
+  if (!t) return refuse("not_found", NO_TASK);
+  return rev === undefined || rev === t.rev ? succeed(t) : moved(id);
 }
 
 async function seat(store: BellmanStore, actor: Identity, sessionId: string, memberId: string): Promise<RoomResult<{ me: Member; self: TaskSeat }>> {
@@ -77,7 +83,7 @@ async function put(
     path: taskPath(task.id), write: { op: "write", content: serializeTask(task), baseRev },
   }, { verb });
   if (!w.ok) {
-    return w.code === "stale" ? refuse("stale", `stale: task ${task.id} changed since you read it. Read it again and retry.`) : w;
+    return w.code === "stale" ? moved(task.id) : w;
   }
   return succeed({ task, rev: w.value.rev, writer: { memberId, label: actor.label } });
 }
@@ -102,11 +108,11 @@ export async function createTask(store: BellmanStore, actor: Identity, sessionId
 
 /** Take an open task. Returns it with the other active tasks whose files it touches, a warning that refuses nothing. */
 export async function claimTask(
-  store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string,
+  store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string, rev?: number,
 ): Promise<RoomResult<{ claimed: TaskRead; overlaps: { task: TaskRead; paths: string[] }[] }>> {
   const who = await seat(store, actor, sessionId, memberId);
   if (!who.ok) return who;
-  const t = await readTask(store, actor, sessionId, memberId, id);
+  const t = await readTask(store, actor, sessionId, memberId, id, rev);
   if (!t.ok) return t;
   if (t.value.task.state !== "open") {
     return refuse("conflict", `conflict: task ${id} is ${t.value.task.state}${t.value.task.owner ? ` by ${t.value.task.owner.name}` : ""}, not open.`);
@@ -127,11 +133,11 @@ export async function claimTask(
  */
 export async function finishTask(
   store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string,
-  to: { op: "done"; evidence: string } | { op: "release" },
+  to: { op: "done"; evidence: string } | { op: "release" }, rev?: number,
 ): Promise<RoomResult<TaskRead>> {
   const who = await seat(store, actor, sessionId, memberId);
   if (!who.ok) return who;
-  const t = await readTask(store, actor, sessionId, memberId, id);
+  const t = await readTask(store, actor, sessionId, memberId, id, rev);
   if (!t.ok) return t;
   const { task } = t.value;
   if (to.op === "release" && task.state === "parked") {
@@ -153,13 +159,13 @@ export async function finishTask(
  * evidence, so a seat still working on it is refused at `done`, and the note says why it was parked.
  */
 export async function parkTask(
-  store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string, note: string | undefined,
+  store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string, note: string | undefined, rev?: number,
 ): Promise<RoomResult<TaskRead>> {
   const who = await seat(store, actor, sessionId, memberId);
   if (!who.ok) return who;
   const plan = await gatePlan(store, sessionId, who.value.me);
   if (!plan.ok) return plan;
-  const t = await readTask(store, actor, sessionId, memberId, id);
+  const t = await readTask(store, actor, sessionId, memberId, id, rev);
   if (!t.ok) return t;
   const { task } = t.value;
   if (task.state === "verified" || task.state === "parked") return refuse("conflict", `conflict: task ${id} is ${task.state}.`);
@@ -169,17 +175,18 @@ export async function parkTask(
 
 /**
  * A seat holding `verify` checks a done task it does not own: a pass marks it verified, a fail returns it to its
- * owner, claimed, with the note.
+ * owner, claimed, with the note. A check takes time, so a verifier names the revision it judged (`rev`): without it, the
+ * verdict lands on whatever evidence the task holds by then (tla/factory).
  */
 export async function verifyTask(
-  store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string, pass: boolean, note: string | undefined,
+  store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string, pass: boolean, note: string | undefined, rev?: number,
 ): Promise<RoomResult<TaskRead>> {
   const who = await seat(store, actor, sessionId, memberId);
   if (!who.ok) return who;
   const session = await store.getSession(sessionId);
   const unheld = session ? denyVerb(session, who.value.me, "verify") : null;
   if (unheld) return refuse("forbidden", unheld);
-  const t = await readTask(store, actor, sessionId, memberId, id);
+  const t = await readTask(store, actor, sessionId, memberId, id, rev);
   if (!t.ok) return t;
   const { task } = t.value;
   if (task.state !== "done") return refuse("conflict", `conflict: task ${id} is ${task.state}, not done.`);
@@ -199,31 +206,31 @@ export interface TaskMoved { task: TaskRead; overlaps?: { task: TaskRead; paths:
 
 /**
  * One move, its arguments checked: `bellman_task` and the dash's task route both come through here, so a card a
- * person drags is held to the rules an agent's call is.
+ * person drags is held to the rules an agent's call is. With `rev`, a task no longer at that revision is `stale`.
  */
 export async function moveTask(
   store: BellmanStore, actor: Identity, sessionId: string, memberId: string, id: string,
-  move: { op: TaskMove; text?: string; pass?: boolean },
+  move: { op: TaskMove; text?: string; pass?: boolean; rev?: number },
 ): Promise<RoomResult<TaskMoved>> {
-  const { op, text, pass } = move;
+  const { op, text, pass, rev } = move;
   const max = op === "done" ? 2000 : 1000;
   if ((text?.length ?? 0) > max) return refuse("invalid", `text is at most ${max.toLocaleString("en-US")} characters.`);
   const note = text?.trim() ? text : undefined;
   let r: RoomResult<TaskRead>;
   switch (op) {
     case "claim": {
-      const c = await claimTask(store, actor, sessionId, memberId, id);
+      const c = await claimTask(store, actor, sessionId, memberId, id, rev);
       return c.ok ? succeed({ task: c.value.claimed, overlaps: c.value.overlaps }) : c;
     }
     case "done":
       if (note === undefined) return refuse("invalid", "done needs text, the evidence.");
-      r = await finishTask(store, actor, sessionId, memberId, id, { op: "done", evidence: note });
+      r = await finishTask(store, actor, sessionId, memberId, id, { op: "done", evidence: note }, rev);
       break;
-    case "release": r = await finishTask(store, actor, sessionId, memberId, id, { op: "release" }); break;
-    case "park": r = await parkTask(store, actor, sessionId, memberId, id, note); break;
+    case "release": r = await finishTask(store, actor, sessionId, memberId, id, { op: "release" }, rev); break;
+    case "park": r = await parkTask(store, actor, sessionId, memberId, id, note, rev); break;
     case "verify":
       if (pass === undefined) return refuse("invalid", "verify needs pass.");
-      r = await verifyTask(store, actor, sessionId, memberId, id, pass, note);
+      r = await verifyTask(store, actor, sessionId, memberId, id, pass, note, rev);
       break;
   }
   return r.ok ? succeed({ task: r.value }) : r;

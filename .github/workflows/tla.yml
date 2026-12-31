@@ -1,0 +1,61 @@
+# The two TLA+ checks. A red run stops a merge only when the repository's branch
+# protection lists "design keeps its promises" and "code follows the model" as
+# required checks.
+name: TLA+
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # labeled and unlabeled, so that adding the label below runs the check again.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tla-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  design:
+    name: design keeps its promises
+    runs-on: ubuntu-latest       # has Java and Python already
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # An agent must not pass a check by editing it. Changing a promise, a
+      # config, the checker or this file needs a person to put this label on the
+      # pull request. Files that are new in the pull request are let through.
+      # An agent that may label pull requests can get round this: it guards
+      # against slips, not against intent.
+      - name: Sealed files are unchanged
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'promises-approved')
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only --diff-filter=MDRT "$BASE"...HEAD -- 'tla/*Props.tla' 'tla/*.cfg' tla/check.py tla/record-steps.sh .github/workflows/tla.yml)
+          if [ -n "$changed" ]; then echo "Sealed files changed:"; echo "$changed"; exit 1; fi
+      - run: python3 tla/check.py scope
+      - run: python3 tla/check.py design
+      - if: failure()
+        run: cat tla/*/out/feedback.md | tee -a "$GITHUB_STEP_SUMMARY"
+
+  code:
+    name: code follows the model
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Made fresh here from the project's own tests. Never commit the steps.
+      - run: ./tla/record-steps.sh
+      - run: python3 tla/check.py trace --strict tla/*/steps/*.jsonl
+      - if: failure()
+        run: cat tla/*/out/feedback.md | tee -a "$GITHUB_STEP_SUMMARY"

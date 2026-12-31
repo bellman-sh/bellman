@@ -121,11 +121,21 @@ export interface WorkDeps {
 }
 
 interface Ref { session_id: string; member_id: string }
-/** What a worker keeps between runs, in the repository's git directory: its seat, and the runs each task has had. */
-interface Saved extends Ref { runs: Record<string, number> }
+/** The end of a run: the move the room has to be told, and what to say once it has been. */
+interface Owed { move: { op: "done" | "release" | "verify"; id: string; rev: number; text?: string; pass?: boolean }; say?: string }
+/**
+ * What a worker keeps between runs, in the repository's git directory: its seat, the runs each task has had, and a
+ * result the room has not answered for yet. A dropped connection or a restart then costs no second run (tla/factory).
+ */
+interface Saved extends Ref { runs: Record<string, number>; owed?: Owed | null }
 
 /** Stops the worker: the agent, the room or the seat is not usable, and trying the next task would fail the same way. */
 class Stop extends Error {}
+/** The server answered, and the answer was no. Anything else that fails is the connection, and the call may have landed. */
+class Refused extends Error {}
+
+/** A task with the revision it was read at, which every move about it names. */
+type Held = Task & { rev: number };
 
 const KEEPALIVE_MS = 60_000;
 const SHA = /^[0-9a-f]{40}$/;
@@ -267,7 +277,7 @@ class Worker {
   private async call(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     const result = await this.remote.callTool({ name, arguments: args });
     const data = resultData(result);
-    if (!data) throw new Error(result.content.find((b) => b.type === "text")?.text ?? `${name} was refused`);
+    if (!data) throw new Refused(result.content.find((b) => b.type === "text")?.text ?? `${name} was refused`);
     return data;
   }
 
@@ -351,10 +361,9 @@ class Worker {
 
   /** One task, if one is ready. True when the look should be taken again at once. */
   private async step(): Promise<boolean> {
+    if (this.saved.owed) return this.tell();
     await this.readSeats();
-    const { tasks } = await this.task({ op: "list" }) as { tasks: { id: string; task: { data: Task } }[] };
-    // The id becomes a branch and a path; the server mints it, and this checks that it did.
-    const all = tasks.map((t) => t.task.data).filter((t) => TASK_ID.test(t.id));
+    const all = await this.tasks();
     if (this.plan.role === "verifier") {
       for (const t of all) if (t.state === "done" && this.ready(t)) return this.held(() => this.verify(t));
       return false;
@@ -363,16 +372,23 @@ class Worker {
     if (held) return this.held(() => this.build(held));
     for (const t of all) {
       if (t.state !== "open" || !this.ready(t)) continue;
+      let rev: number;
       try {
-        await this.task({ op: "claim", id: t.id });
+        ({ rev } = (await this.task({ op: "claim", id: t.id, rev: t.rev })).task as { rev: number });
       } catch (err) {
-        // Another seat took it first; look again.
+        // Another seat took it first, or the answer was lost and it is this one's; look again.
         this.deps.out(`${t.id}: ${(err as Error).message}`);
         return true;
       }
-      return this.held(() => this.build(t));
+      return this.held(() => this.build({ ...t, rev }));
     }
     return false;
+  }
+
+  private async tasks(): Promise<Held[]> {
+    const { tasks } = await this.task({ op: "list" }) as { tasks: { id: string; rev: number; task: { data: Task } }[] };
+    // The id becomes a branch and a path; the server mints it, and this checks that it did.
+    return tasks.map((t) => ({ ...t.task.data, rev: t.rev })).filter((t) => TASK_ID.test(t.id));
   }
 
   private skip(t: Task, why: string): false {
@@ -437,7 +453,7 @@ class Worker {
     return { failed: null, cost, answer: out.structured_output };
   }
 
-  private async build(t: Task): Promise<boolean> {
+  private async build(t: Held): Promise<boolean> {
     this.deps.out(`Building ${t.id}: ${t.title}`);
     const branch = `bellman/${t.id}`;
     const dir = join(dirname(this.root), `${this.root.split("/").pop()}-work`, t.id);
@@ -485,26 +501,52 @@ class Worker {
         ...(pr ? [pr] : []),
         `runs ${this.saved.runs[t.id]}, about $${cost.toFixed(2)} this time`,
       ].join("\n");
-      await this.finish({ op: "done", id: t.id, text: head(evidence, 2000) });
+      await this.finish({ op: "done", id: t.id, rev: t.rev, text: head(evidence, 2000) });
       this.deps.out(`Done ${t.id} on ${branch}.`);
       return true;
     }
     return this.giveBack(t, `it had ${this.plan.attempts} attempts. Last: ${feedback ?? "no result"}`);
   }
 
-  /** A move at the end of a run. The lead may have parked or taken the task meanwhile, which is theirs to do. */
-  private async finish(move: Record<string, unknown>): Promise<void> {
+  /** A move at the end of a run, kept on disk until the room has answered. */
+  private async finish(move: Owed["move"], say?: string): Promise<void> {
+    this.saved.owed = { move, say };
+    this.save();
+    await this.tell();
+  }
+
+  /**
+   * Tells the room what this worker owes it. A connection that fails is thrown, and the next step tells it again. The
+   * move names the revision the run was on, so it is refused when the lead parked or took the task meanwhile, which is
+   * theirs to do, and when an earlier try landed and only its answer was lost, which is no news.
+   */
+  private async tell(): Promise<true> {
+    const { move, say } = this.saved.owed!;
+    let refused: string | null = null;
     try {
       await this.task(move);
     } catch (err) {
-      await this.say(`${String(move.id)} moved while it was being worked, so its result was not recorded: ${(err as Error).message}`);
+      if (!(err instanceof Refused)) throw err;
+      const now = (await this.tasks()).find((t) => t.id === move.id);
+      if (!now || !this.landed(now, move)) refused = err.message;
     }
+    this.saved.owed = null;
+    this.save();
+    if (refused) await this.say(`${move.id} moved while it was being worked, so its result was not recorded: ${refused}`);
+    if (say) await this.say(say);
+    return true;
+  }
+
+  /** Whether the task shows that this move was made. */
+  private landed(t: Task, { op, text, pass }: Owed["move"]): boolean {
+    if (op === "release") return t.owner?.member_id !== this.saved.member_id;
+    if (op === "done") return t.evidence === text;
+    return t.note === text && (!pass || t.verified_by?.member_id === this.saved.member_id);
   }
 
   /** Puts a task whose attempts are used up back to open, and tells the room why. */
-  private async giveBack(t: Task, why: string): Promise<boolean> {
-    await this.finish({ op: "release", id: t.id });
-    await this.say(`Gave ${t.id} "${t.title}" back: ${head(why, 1500)}\nIts branch is bellman/${t.id}. A person or another seat needs to look; this worker will not take it again.`);
+  private async giveBack(t: Held, why: string): Promise<boolean> {
+    await this.finish({ op: "release", id: t.id, rev: t.rev }, `Gave ${t.id} "${t.title}" back: ${head(why, 1500)}\nIts branch is bellman/${t.id}. A person or another seat needs to look; this worker will not take it again.`);
     return true;
   }
 
@@ -520,7 +562,7 @@ class Worker {
     return made.status === 0 ? `pr ${made.stdout.trim().split("\n").pop()}` : `pushed, no pull request: ${tail(made.stderr.trim(), 200)}`;
   }
 
-  private async verify(t: Task): Promise<boolean> {
+  private async verify(t: Held): Promise<boolean> {
     const e = parseEvidence(t.evidence) as Evidence;
     this.deps.out(`Verifying ${t.id} at ${e.commit.slice(0, 10)}: ${t.title}`);
     const has = async (sha: string) => (await this.git(this.root, ["cat-file", "-e", `${sha}^{commit}`])).status === 0;
@@ -554,8 +596,8 @@ class Worker {
     }
   }
 
-  private async verdict(t: Task, pass: boolean, note: string): Promise<boolean> {
-    await this.finish({ op: "verify", id: t.id, pass, text: head(note, 1000) });
+  private async verdict(t: Held, pass: boolean, note: string): Promise<boolean> {
+    await this.finish({ op: "verify", id: t.id, rev: t.rev, pass, text: head(note, 1000) });
     this.deps.out(`${pass ? "Verified" : "Sent back"} ${t.id}.`);
     return true;
   }
